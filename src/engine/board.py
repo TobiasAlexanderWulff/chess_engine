@@ -1,12 +1,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import List, Optional, Tuple
-
-from .zobrist import ZOBRIST, compute_hash_from_scratch
 
 from .move import Move, square_to_str, str_to_square
-
+from .zobrist import ZOBRIST, compute_hash_from_scratch
 
 STARTPOS_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
@@ -49,19 +46,19 @@ class Board:
     """
 
     # 12 piece bitboards, indexed by constants above
-    bb: List[int]
+    bb: list[int]
     side_to_move: str  # 'w' or 'b'
     castling: str  # subset of 'KQkq' or ''
-    ep_square: Optional[int]  # square index or None
+    ep_square: int | None  # square index or None
     halfmove_clock: int
     fullmove_number: int
     # internal move history for make/unmake (Plan 3)
-    _history: List[Tuple] = field(default_factory=list, repr=False)
+    _history: list[tuple] = field(default_factory=list, repr=False)
     # incremental zobrist hash of current position
     zobrist_hash: int = 0
 
     @classmethod
-    def startpos(cls) -> "Board":
+    def startpos(cls) -> Board:
         """Create a board initialized to the standard chess starting position.
 
         Returns:
@@ -70,7 +67,7 @@ class Board:
         return cls.from_fen(STARTPOS_FEN)
 
     @classmethod
-    def from_fen(cls, fen: str) -> "Board":
+    def from_fen(cls, fen: str) -> Board:
         """Create a board from a Forsyth–Edwards Notation (FEN) string.
 
         Args:
@@ -137,7 +134,7 @@ class Board:
             castling = ""
 
         # En passant square
-        ep_square: Optional[int]
+        ep_square: int | None
         if ep == "-":
             ep_square = None
         else:
@@ -178,7 +175,7 @@ class Board:
             str: FEN string describing the board state.
         """
         # Piece placement
-        ranks_str: List[str] = []
+        ranks_str: list[str] = []
         for rank_idx in range(7, -1, -1):  # 7..0 maps to ranks 8..1
             run = 0
             row = []
@@ -202,7 +199,7 @@ class Board:
         ep = square_to_str(self.ep_square) if self.ep_square is not None else "-"
         return f"{placement} {stm} {castling} {ep} {self.halfmove_clock} {self.fullmove_number}"
 
-    def _piece_char_at(self, sq: int) -> Optional[str]:
+    def _piece_char_at(self, sq: int) -> str | None:
         """Return the piece character occupying a square.
 
         Args:
@@ -218,7 +215,7 @@ class Board:
                 return PIECE_TO_CHAR[idx]
         return None
 
-    def generate_legal_moves(self, *, prefilter_pins: bool = False) -> List[Move]:
+    def generate_legal_moves(self, *, prefilter_pins: bool = False) -> list[Move]:
         """Return pseudo-legal moves with minimal legality filtering.
 
         Returns:
@@ -230,7 +227,7 @@ class Board:
             castling rules. Legality filtering rejects moves that leave the own
             king in check but other advanced rules may be incomplete.
         """
-        moves: List[Move] = []
+        moves: list[Move] = []
         PROMOS = ("q", "r", "b", "n")
 
         # Occupancy helpers
@@ -324,11 +321,11 @@ class Board:
                             # Double push from rank 2 (rank_idx == 1)
                             if rank_idx == 1:
                                 to2 = from_sq + 16
-                                if not ((occ_all >> to2) & 1):
-                                    if from_sq not in pinned_stm or _colinear_with_king(
-                                        from_sq, to2, ks_stm
-                                    ):
-                                        moves.append(Move(from_sq, to2))
+                                if not ((occ_all >> to2) & 1) and (
+                                    from_sq not in pinned_stm
+                                    or _colinear_with_king(from_sq, to2, ks_stm)
+                                ):
+                                    moves.append(Move(from_sq, to2))
 
                 # Captures
                 # Left capture (from White's perspective): +7 if not on file a
@@ -489,9 +486,10 @@ class Board:
                     tr = r + dr
                     if 0 <= tf < 8 and 0 <= tr < 8:
                         to_sq = tr * 8 + tf
-                        if not ((occ_white >> to_sq) & 1):
-                            if not self._is_attacked(to_sq, by_white=False):
-                                moves.append(Move(from_sq, to_sq))
+                        if not ((occ_white >> to_sq) & 1) and not self._is_attacked(
+                            to_sq, by_white=False
+                        ):
+                            moves.append(Move(from_sq, to_sq))
                 # Castling (white)
                 # Precondition: king on e1 (square 4) and not in check
                 if from_sq == 4 and not self._is_attacked(4, by_white=False):
@@ -500,22 +498,20 @@ class Board:
                         "K" in self.castling
                         and not ((occ_all >> 5) & 1)
                         and not ((occ_all >> 6) & 1)
+                        and not self._is_attacked(5, by_white=False)
+                        and not self._is_attacked(6, by_white=False)
                     ):
-                        if not self._is_attacked(5, by_white=False) and not self._is_attacked(
-                            6, by_white=False
-                        ):
-                            moves.append(Move(4, 6))
+                        moves.append(Move(4, 6))
                     # Queenside: rights Q, squares d1(3), c1(2), b1(1) empty; d1 and c1 not attacked
                     if (
                         "Q" in self.castling
                         and not ((occ_all >> 3) & 1)
                         and not ((occ_all >> 2) & 1)
                         and not ((occ_all >> 1) & 1)
+                        and not self._is_attacked(3, by_white=False)
+                        and not self._is_attacked(2, by_white=False)
                     ):
-                        if not self._is_attacked(3, by_white=False) and not self._is_attacked(
-                            2, by_white=False
-                        ):
-                            moves.append(Move(4, 2))
+                        moves.append(Move(4, 2))
         else:
             pawns = self.bb[BP]
             while pawns:
@@ -538,11 +534,11 @@ class Board:
                             # Double push from rank 7 (rank_idx == 6)
                             if rank_idx == 6:
                                 to2 = from_sq - 16
-                                if not ((occ_all >> to2) & 1):
-                                    if from_sq not in pinned_stm or _colinear_with_king(
-                                        from_sq, to2, ks_stm
-                                    ):
-                                        moves.append(Move(from_sq, to2))
+                                if not ((occ_all >> to2) & 1) and (
+                                    from_sq not in pinned_stm
+                                    or _colinear_with_king(from_sq, to2, ks_stm)
+                                ):
+                                    moves.append(Move(from_sq, to2))
 
                 # Captures
                 # Left capture from Black's perspective: -9 if not on file a
@@ -702,9 +698,10 @@ class Board:
                     tr = r + dr
                     if 0 <= tf < 8 and 0 <= tr < 8:
                         to_sq = tr * 8 + tf
-                        if not ((occ_black >> to_sq) & 1):
-                            if not self._is_attacked(to_sq, by_white=True):
-                                moves.append(Move(from_sq, to_sq))
+                        if not ((occ_black >> to_sq) & 1) and not self._is_attacked(
+                            to_sq, by_white=True
+                        ):
+                            moves.append(Move(from_sq, to_sq))
                 # Castling (black) if king on e8 (60) and not in check
                 if from_sq == 60 and not self._is_attacked(60, by_white=True):
                     # Kingside: rights k, squares f8(61), g8(62) empty and not attacked
@@ -712,25 +709,23 @@ class Board:
                         "k" in self.castling
                         and not ((occ_all >> 61) & 1)
                         and not ((occ_all >> 62) & 1)
+                        and not self._is_attacked(61, by_white=True)
+                        and not self._is_attacked(62, by_white=True)
                     ):
-                        if not self._is_attacked(61, by_white=True) and not self._is_attacked(
-                            62, by_white=True
-                        ):
-                            moves.append(Move(60, 62))
+                        moves.append(Move(60, 62))
                     # Queenside: rights q, squares d8(59), c8(58), b8(57) empty; d8 and c8 not attacked
                     if (
                         "q" in self.castling
                         and not ((occ_all >> 59) & 1)
                         and not ((occ_all >> 58) & 1)
                         and not ((occ_all >> 57) & 1)
+                        and not self._is_attacked(59, by_white=True)
+                        and not self._is_attacked(58, by_white=True)
                     ):
-                        if not self._is_attacked(59, by_white=True) and not self._is_attacked(
-                            58, by_white=True
-                        ):
-                            moves.append(Move(60, 58))
+                        moves.append(Move(60, 58))
 
         # Filter out moves that leave own king in check.
-        legal: List[Move] = []
+        legal: list[Move] = []
         for mv in moves:
             new_bb = self._apply_pseudo_to_bb(mv)
             if new_bb is None:
@@ -752,7 +747,7 @@ class Board:
 
         return legal
 
-    def apply(self, move: Move) -> "Board":
+    def apply(self, move: Move) -> Board:
         """Return a new Board with `move` applied if legal.
 
         - Validates the move against generated legal moves.
@@ -802,7 +797,7 @@ class Board:
 
         # Determine capture (including en passant)
         captured_piece = None
-        ep_capture_sq: Optional[int] = None
+        ep_capture_sq: int | None = None
         if moved_piece in (WP, BP) and self.ep_square is not None and to_sq == self.ep_square:
             # en passant
             if is_white and (to_sq - from_sq) in (7, 9):
@@ -1035,7 +1030,7 @@ class Board:
                 self.bb[captured_piece] |= 1 << to_sq
 
     def _update_castling_rights_on_move(
-        self, moved_piece: int, from_sq: int, to_sq: int, captured_piece: Optional[int]
+        self, moved_piece: int, from_sq: int, to_sq: int, captured_piece: int | None
     ) -> None:
         """Update castling string based on king/rook moves and rook captures."""
         rights = set(self.castling)
@@ -1071,7 +1066,7 @@ class Board:
         self.castling = "".join(c for c in "KQkq" if c in rights)
 
     # --- Attack and simulation helpers (scaffolding) ---
-    def _is_attacked(self, sq: int, *, by_white: bool, bb: Optional[List[int]] = None) -> bool:
+    def _is_attacked(self, sq: int, *, by_white: bool, bb: list[int] | None = None) -> bool:
         """Return True if square `sq` is attacked by given side on board `bb`.
 
         Covers: pawns, knights, king, and slider rays for bishops/rooks/queens.
@@ -1172,7 +1167,7 @@ class Board:
 
         return False
 
-    def _apply_pseudo_to_bb(self, move: Move) -> Optional[List[int]]:
+    def _apply_pseudo_to_bb(self, move: Move) -> list[int] | None:
         """Apply a simple move to a copy of bitboards; return new bitboards.
 
         Supports: pawns (incl. promotions and en passant), knights, king,
@@ -1294,7 +1289,7 @@ class Board:
         return bb
 
     # --- Status helpers ---
-    def in_check(self, side: Optional[str] = None) -> bool:
+    def in_check(self, side: str | None = None) -> bool:
         """Return True if `side` (default: current side to move) is in check."""
         s = self.side_to_move if side is None else side
         if s not in ("w", "b"):
@@ -1317,7 +1312,7 @@ class Board:
         return bool(self.generate_legal_moves())
 
     # --- Specialized generators for search ---
-    def generate_captures(self) -> List[Move]:
+    def generate_captures(self) -> list[Move]:
         """Return legal capture moves using pseudo-legal generation + legality check.
 
         Includes:
@@ -1327,7 +1322,7 @@ class Board:
         - King captures (later filtered for legality)
         """
         PROMOS = ("q", "r", "b", "n")
-        moves: List[Move] = []
+        moves: list[Move] = []
 
         # Opponent occupancy and all occupancy
         occ_all = 0
@@ -1695,7 +1690,7 @@ class Board:
             ]
 
         # Legality filter: ensure our king is not left in check
-        legal_caps: List[Move] = []
+        legal_caps: list[Move] = []
         for mv in moves:
             new_bb = self._apply_pseudo_to_bb(mv)
             if new_bb is None:
@@ -1716,13 +1711,13 @@ class Board:
                     legal_caps.append(mv)
         return legal_caps
 
-    def generate_evasions(self) -> List[Move]:
+    def generate_evasions(self) -> list[Move]:
         """Return legal moves when in check (i.e., check evasions). Empty if not in check."""
         if not self.in_check():
             return []
         return self.generate_legal_moves()
 
-    def generate_evasions_fast(self) -> List[Move]:
+    def generate_evasions_fast(self) -> list[Move]:
         """Generate legal check evasions with minimal work.
 
         Strategy:
@@ -1761,8 +1756,8 @@ class Board:
         ks = (kbb & -kbb).bit_length() - 1
 
         # Detect checkers and, for sliders, interposing squares
-        checkers: List[int] = []
-        block_squares: List[int] = []
+        checkers: list[int] = []
+        block_squares: list[int] = []
         f = ks % 8
         r = ks // 8
 
@@ -1805,11 +1800,11 @@ class Board:
                     checkers.append(o)
 
         # Sliders: bishops/queens (diagonals) and rooks/queens (orthogonals)
-        def scan_dirs(dirs: List[tuple[int, int]], bishop_like: bool) -> None:
+        def scan_dirs(dirs: list[tuple[int, int]], bishop_like: bool) -> None:
             nonlocal block_squares
             for df, dr in dirs:
                 tf, tr = f, r
-                ray: List[int] = []
+                ray: list[int] = []
                 while True:
                     tf += df
                     tr += dr
@@ -1853,8 +1848,8 @@ class Board:
         scan_dirs([(-1, 0), (1, 0), (0, -1), (0, 1)], False)
 
         # King escapes
-        moves: List[Move] = []
-        seen: set[tuple[int, int, Optional[str]]] = set()
+        moves: list[Move] = []
+        seen: set[tuple[int, int, str | None]] = set()
         own_occ = (
             self.bb[WP] | self.bb[WN] | self.bb[WB] | self.bb[WR] | self.bb[WQ] | self.bb[WK]
             if self.side_to_move == "w"
@@ -1864,17 +1859,18 @@ class Board:
             tf, tr = f + df, r + dr
             if 0 <= tf < 8 and 0 <= tr < 8:
                 to_sq = tr * 8 + tf
-                if ((own_occ >> to_sq) & 1) == 0:
-                    if not self._is_attacked(to_sq, by_white=by_white_for_attack):
-                        mv = Move(ks, to_sq)
-                        moves.append(mv)
-                        seen.add((mv.from_sq, mv.to_sq, mv.promotion))
+                if ((own_occ >> to_sq) & 1) == 0 and not self._is_attacked(
+                    to_sq, by_white=by_white_for_attack
+                ):
+                    mv = Move(ks, to_sq)
+                    moves.append(mv)
+                    seen.add((mv.from_sq, mv.to_sq, mv.promotion))
 
         if len(checkers) >= 2:
             return moves
 
         # Single checker: allow captures and blocks
-        extras: List[Move] = []
+        extras: list[Move] = []
         target = checkers[0] if checkers else None
         if target is not None:
             # Capture the checker: filter capture list to target square
@@ -1901,7 +1897,7 @@ class Board:
                 | self.bb[BK]
             )
 
-            def add_if_legal(fr: int, to: int, promo: Optional[str] = None) -> None:
+            def add_if_legal(fr: int, to: int, promo: str | None = None) -> None:
                 if (fr, to, promo) in seen:
                     return
                 # Destination must be empty for a block (by definition of interposing square)
@@ -1964,8 +1960,8 @@ class Board:
                                 add_if_legal(fr, b)
 
                     # Sliding pieces to b (bishops/rooks/queens)
-                    def try_slide_white(fr: int, df: int, dr: int) -> None:
-                        # Verify no blockers along ray from fr -> b
+                    def try_slide_white(fr: int, df: int, dr: int, target: int) -> None:
+                        # Verify no blockers along ray from fr -> target
                         tf, tr = fr % 8, fr // 8
                         while True:
                             tf += df
@@ -1973,8 +1969,8 @@ class Board:
                             if not (0 <= tf < 8 and 0 <= tr < 8):
                                 return
                             sq = tr * 8 + tf
-                            if sq == b:
-                                add_if_legal(fr, b)
+                            if sq == target:
+                                add_if_legal(fr, target)
                                 return
                             if (occ_all >> sq) & 1:
                                 return
@@ -1991,7 +1987,7 @@ class Board:
                             fr = tr * 8 + tf
                             if (self.bb[WB] >> fr) & 1 or (self.bb[WQ] >> fr) & 1:
                                 # direction from fr to b is opposite (-df,-dr)
-                                try_slide_white(fr, -df, -dr)
+                                try_slide_white(fr, -df, -dr, b)
                                 break
                             if (occ_all >> fr) & 1:
                                 break
@@ -2005,7 +2001,7 @@ class Board:
                                 break
                             fr = tr * 8 + tf
                             if (self.bb[WR] >> fr) & 1 or (self.bb[WQ] >> fr) & 1:
-                                try_slide_white(fr, -df, -dr)
+                                try_slide_white(fr, -df, -dr, b)
                                 break
                             if (occ_all >> fr) & 1:
                                 break
@@ -2035,7 +2031,7 @@ class Board:
                             if (self.bb[BN] >> fr) & 1:
                                 add_if_legal(fr, b)
 
-                    def try_slide_black(fr: int, df: int, dr: int) -> None:
+                    def try_slide_black(fr: int, df: int, dr: int, target: int) -> None:
                         tf, tr = fr % 8, fr // 8
                         while True:
                             tf += df
@@ -2043,8 +2039,8 @@ class Board:
                             if not (0 <= tf < 8 and 0 <= tr < 8):
                                 return
                             sq = tr * 8 + tf
-                            if sq == b:
-                                add_if_legal(fr, b)
+                            if sq == target:
+                                add_if_legal(fr, target)
                                 return
                             if (occ_all >> sq) & 1:
                                 return
@@ -2058,7 +2054,7 @@ class Board:
                                 break
                             fr = tr * 8 + tf
                             if (self.bb[BB] >> fr) & 1 or (self.bb[BQ] >> fr) & 1:
-                                try_slide_black(fr, -df, -dr)
+                                try_slide_black(fr, -df, -dr, b)
                                 break
                             if (occ_all >> fr) & 1:
                                 break
@@ -2071,7 +2067,7 @@ class Board:
                                 break
                             fr = tr * 8 + tf
                             if (self.bb[BR] >> fr) & 1 or (self.bb[BQ] >> fr) & 1:
-                                try_slide_black(fr, -df, -dr)
+                                try_slide_black(fr, -df, -dr, b)
                                 break
                             if (occ_all >> fr) & 1:
                                 break

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from src.engine.board import Board, STARTPOS_FEN, WR
+from src.engine.board import STARTPOS_FEN, WR, Board
 from src.engine.move import Move, str_to_square
 
 

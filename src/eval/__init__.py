@@ -5,24 +5,24 @@ Pure, deterministic, and side-effect free.
 
 from __future__ import annotations
 
-from typing import Final, Iterable
+from collections.abc import Iterable
+from typing import Final
 
 from src.engine.board import (
-    Board,
-    WP,
-    WN,
-    WB,
-    WR,
-    WQ,
-    WK,
-    BP,
-    BN,
     BB,
-    BR,
-    BQ,
     BK,
+    BN,
+    BP,
+    BQ,
+    BR,
+    WB,
+    WK,
+    WN,
+    WP,
+    WQ,
+    WR,
+    Board,
 )
-
 
 # Material values in centipawns
 P_VAL: Final = 100
@@ -841,18 +841,20 @@ def evaluate(board: Board) -> int:
     # Knight outposts: in opponent half, supported by own pawn, not attackable by enemy pawns
     for sq in _iter_bits(board.bb[WN]):
         r = sq // 8
-        if 3 <= r <= 5:
-            if _pawn_supports_square(board, sq, True) and not _pawn_attacks_square(
-                board, sq, by_white=False
-            ):
-                score += OUTPOST_N_BONUS
+        if (
+            3 <= r <= 5
+            and _pawn_supports_square(board, sq, True)
+            and not _pawn_attacks_square(board, sq, by_white=False)
+        ):
+            score += OUTPOST_N_BONUS
     for sq in _iter_bits(board.bb[BN]):
         r = sq // 8
-        if 2 <= r <= 4:
-            if _pawn_supports_square(board, sq, False) and not _pawn_attacks_square(
-                board, sq, by_white=True
-            ):
-                score -= OUTPOST_N_BONUS
+        if (
+            2 <= r <= 4
+            and _pawn_supports_square(board, sq, False)
+            and not _pawn_attacks_square(board, sq, by_white=True)
+        ):
+            score -= OUTPOST_N_BONUS
 
     # King safety: pawn shield in front of the king
     score += _king_shield_pawns(board, True) * KING_SHIELD_BONUS

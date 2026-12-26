@@ -5,14 +5,14 @@ STS Rating
 __version__ = "14.2"
 
 
-import sys
+import datetime
 import getopt
 import os
 import subprocess
-import datetime
+import sys
 import time
 import timeit
-
+from contextlib import nullcontext
 
 # Constants
 UCI = 0
@@ -149,24 +149,66 @@ def analyze_pos(
     secondPart = 0
     incPart = 0
 
-    if proto:
-        if sWBtc != "None":
-            if ":" in sWBtc:
-                bt = sWBtc.split(":")
-                minPart = bt[0]
-                minutePart = int(minPart)
+    if proto and sWBtc != "None":
+        if ":" in sWBtc:
+            bt = sWBtc.split(":")
+            minPart = bt[0]
+            minutePart = int(minPart)
+            secPart = bt[1]
+            secondPart = int(secPart)
+        else:
+            minutePart = int(sWBtc)
 
-                secPart = bt[1]
-                secondPart = int(secPart)
-            else:
-                minutePart = int(sWBtc)
-
-    # Delete these file because the mode is overwrite
     if debug:
         delete_file(logfn)
         delete_file(logNotSolved)
-        logfnFO = open(logfn, "w")
+    with open(logfn, "w") if debug else nullcontext() as logfnFO:
+        return _analyze_pos(
+            inFile,
+            engineName,
+            hashv,
+            threadsv,
+            stime,
+            debug,
+            numberOfPositions,
+            bCalculateRating,
+            proto,
+            nWBmps,
+            nSt,
+            optionSan,
+            contemptOption,
+            maxPoints,
+            minutePart,
+            secondPart,
+            incPart,
+            logfn,
+            logNotSolved,
+            logfnFO,
+        )
 
+
+def _analyze_pos(
+    inFile,
+    engineName,
+    hashv,
+    threadsv,
+    stime,
+    debug,
+    numberOfPositions,
+    bCalculateRating,
+    proto,
+    nWBmps,
+    nSt,
+    optionSan,
+    contemptOption,
+    maxPoints,
+    minutePart,
+    secondPart,
+    incPart,
+    logfn,
+    logNotSolved,
+    logfnFO,
+):
     # Run engine
     p = subprocess.Popen(
         engineName,
@@ -184,8 +226,8 @@ def analyze_pos(
     waitTime = 30
     if proto == WB:
         if debug:
-            print("Set wait time to %ds" % waitTime)
-            logfnFO.write("Set wait time to %ds\n" % waitTime)
+            print(f"Set wait time to {int(waitTime)}s")
+            logfnFO.write(f"Set wait time to {int(waitTime)}s\n")
         p.stdin.write("xboard\n")
     else:
         p.stdin.write("uci\n")
@@ -218,17 +260,17 @@ def analyze_pos(
 
             # Print in console
             if debug:
-                print("<< %s" % eline)
+                print(f"<< {eline!s}")
 
             if debug:
                 logfnFO.write("<< " + eline + "\n")
             if "done=0" in eline:
                 print("Receive done=0")
                 waitTime = waitTime * 3
-                print("Increase wait time to %ds" % waitTime)
+                print(f"Increase wait time to {int(waitTime)}s")
                 if debug:
                     logfnFO.write("Received done=0\n")
-                    logfnFO.write("Increase wait time to %ds\n" % waitTime)
+                    logfnFO.write(f"Increase wait time to {int(waitTime)}s\n")
             if "setboard=1" in eline:
                 bSupportSetboard = True
                 if debug:
@@ -246,10 +288,10 @@ def analyze_pos(
             tdiff = wbt2 - wbt1
             if tdiff > waitTime:
                 if debug:
-                    print("Did not received done=1 after %ds" % waitTime)
+                    print(f"Did not received done=1 after {int(waitTime)}s")
                     print("Stop parsing engine init output")
                     with open(logfn, "a") as f:
-                        f.write("Did not received done=1 after %ds\n" % waitTime)
+                        f.write(f"Did not received done=1 after {int(waitTime)}s\n")
                         f.write("Stop parsing engine init output\n")
                 break
 
@@ -291,7 +333,7 @@ def analyze_pos(
                 ENG_ID_NAME = ENG_ID_NAME.split(" ")
                 ENG_ID_NAME = " ".join(ENG_ID_NAME[2:])
                 ENG_ID_NAME = ENG_ID_NAME.strip()
-                print("id name: %s\n\n" % (ENG_ID_NAME))
+                print(f"id name: {ENG_ID_NAME!s}\n\n")
             if "uciok" in eline:
                 break
 
@@ -379,7 +421,7 @@ def analyze_pos(
                 fen = fen + " " + str(fifty) + " " + str(move_num)
 
                 # Show console progress
-                print("Id: %s, Position: %d \r" % (idItem, pos_num)),
+                print(f"Id: {idItem!s}, Position: {int(pos_num)} \r"),
 
                 # Get score in c8
                 if "c8" in pos:
@@ -426,8 +468,8 @@ def analyze_pos(
 
                 # Log
                 if debug:
-                    logfnFO.write("Pos %d\n" % (pos_num))
-                    logfnFO.write("%s\n\n" % (pos))
+                    logfnFO.write(f"Pos {int(pos_num)}\n")
+                    logfnFO.write(f"{pos!s}\n\n")
 
                 assert emate == 1000
                 assert escore == -32767
@@ -437,92 +479,75 @@ def analyze_pos(
                     p.stdin.write("new\n")
                     p.stdin.write("setboard " + fen + "\n")
                     if debug:
-                        logfnFO.write("%s >> new\n" % (datetime.datetime.now().isoformat()))
+                        logfnFO.write(f"{datetime.datetime.now().isoformat()!s} >> new\n")
                         logfnFO.write(
-                            "%s >> setboard %s\n" % (datetime.datetime.now().isoformat(), fen)
+                            f"{datetime.datetime.now().isoformat()!s} >> setboard {fen!s}\n"
                         )
 
                     if nSt:
                         if isinstance(nSt, int):
-                            p.stdin.write("st %d\n" % (nSt))
+                            p.stdin.write(f"st {int(nSt)}\n")
                         else:
-                            p.stdin.write("st %0.1f\n" % (float(nSt)))
+                            p.stdin.write(f"st {float(nSt):.1f}\n")
                     else:
                         nInc = 0
                         nTime = 0
                         if secondPart == 0:
-                            p.stdin.write("level %d %d %d\n" % (nWBmps, minutePart, nInc))
+                            p.stdin.write(f"level {int(nWBmps)} {int(minutePart)} {int(nInc)}\n")
                             nTime = minutePart * 60 * 100  # centisec
                         else:
                             p.stdin.write(
-                                "level %d %d:%d %d\n" % (nWBmps, minutePart, secondPart, nInc)
+                                f"level {int(nWBmps)} {int(minutePart)}:{int(secondPart)} {int(nInc)}\n"
                             )
                             nTime = ((minutePart * 60) + secondPart) * 100  # centisec
 
-                        p.stdin.write("time %d\n" % (nTime))
+                        p.stdin.write(f"time {int(nTime)}\n")
 
                     p.stdin.write("go\n")
                     if debug:
                         if nSt:
                             if isinstance(nSt, int):
                                 logfnFO.write(
-                                    "%s >> st %d\n"
-                                    % (datetime.datetime.now().isoformat(), int(nSt))
+                                    f"{datetime.datetime.now().isoformat()!s} >> st {int(nSt)}\n"
                                 )
                             else:
                                 logfnFO.write(
-                                    "%s >> st %0.1f\n"
-                                    % (datetime.datetime.now().isoformat(), float(nSt))
+                                    f"{datetime.datetime.now().isoformat()!s} >> st {float(nSt):.1f}\n"
                                 )
                         else:
                             if secondPart == 0:
                                 logfnFO.write(
-                                    "%s >> level %d %d %d\n"
-                                    % (
-                                        datetime.datetime.now().isoformat(),
-                                        nWBmps,
-                                        minutePart,
-                                        nInc,
-                                    )
+                                    f"{datetime.datetime.now().isoformat()!s} >> level {int(nWBmps)} {int(minutePart)} {int(nInc)}\n"
                                 )
                             else:
                                 logfnFO.write(
-                                    "%s >> level %d %d:%d %d\n"
-                                    % (
-                                        datetime.datetime.now().isoformat(),
-                                        nWBmps,
-                                        minutePart,
-                                        secondPart,
-                                        nInc,
-                                    )
+                                    f"{datetime.datetime.now().isoformat()!s} >> level {int(nWBmps)} {int(minutePart)}:{int(secondPart)} {int(nInc)}\n"
                                 )
 
                             logfnFO.write(
-                                "%s >> time %d\n" % (datetime.datetime.now().isoformat(), nTime)
+                                f"{datetime.datetime.now().isoformat()!s} >> time {int(nTime)}\n"
                             )
 
-                        logfnFO.write("%s >> go\n" % (datetime.datetime.now().isoformat()))
+                        logfnFO.write(f"{datetime.datetime.now().isoformat()!s} >> go\n")
 
                 else:
                     p.stdin.write("isready\n")
                     if debug:
-                        logfnFO.write("%s >> isready\n" % (datetime.datetime.now().isoformat()))
+                        logfnFO.write(f"{datetime.datetime.now().isoformat()!s} >> isready\n")
 
                     for rline in iter(p.stdout.readline, ""):
                         rline = rline.strip()
                         if debug:
-                            logfnFO.write(
-                                "%s << %s\n" % (datetime.datetime.now().isoformat(), rline)
-                            )
+                            logfnFO.write(f"{datetime.datetime.now().isoformat()!s} << {rline!s}\n")
 
                         if "readyok" in rline:
                             break
 
                     p.stdin.write("ucinewgame\n")
                     if debug:
-                        logfnFO.write("%s >> ucinewgame\n" % (datetime.datetime.now().isoformat()))
+                        logfnFO.write(f"{datetime.datetime.now().isoformat()!s} >> ucinewgame\n")
                         logfnFO.write(
-                            "%s >> position fen %s\n" % (datetime.datetime.now().isoformat(), fen)
+                            f"{datetime.datetime.now().isoformat()!s} >> position fen {fen!s}\n"
                         )
 
                     p.stdin.write("position fen " + fen + "\n")
@@ -530,8 +555,7 @@ def analyze_pos(
 
                     if debug:
                         logfnFO.write(
-                            "%s >> go movetime %s\n"
-                            % (datetime.datetime.now().isoformat(), str(stime))
+                            f"{datetime.datetime.now().isoformat()!s} >> go movetime {str(stime)!s}\n"
                         )
 
                 # PARSE ENGINE OUTPUT
@@ -542,7 +566,7 @@ def analyze_pos(
                     if proto:
                         if debug:
                             logfnFO.write(
-                                "%s << %s\n" % (datetime.datetime.now().isoformat(), eline.strip())
+                                f"{datetime.datetime.now().isoformat()!s} << {eline.strip()!s}\n"
                             )
                         if (
                             "move" in eline
@@ -570,12 +594,10 @@ def analyze_pos(
                                         if debug:
                                             logfnFO.write("Engine best move is correct!!\n")
                                             logfnFO.write(
-                                                "Position points earned             : %d\n"
-                                                % (scoreList[i])
+                                                f"Position points earned             : {int(scoreList[i])}\n"
                                             )
                                             logfnFO.write(
-                                                "Total points for this theme so far : %d/%d\n\n"
-                                                % (score, maxPoints * pos_num)
+                                                f"Total points for this theme so far : {int(score)}/{int(maxPoints * pos_num)}\n\n"
                                             )
                                     else:
                                         if debug:
@@ -583,37 +605,30 @@ def analyze_pos(
                                                 "Engine best move is in alternative moves!\n"
                                             )
                                             logfnFO.write(
-                                                "Position points earned             : %d\n"
-                                                % (scoreList[i])
+                                                f"Position points earned             : {int(scoreList[i])}\n"
                                             )
                                             logfnFO.write(
-                                                "Total points for this theme so far : %d/%d\n\n"
-                                                % (score, maxPoints * pos_num)
+                                                f"Total points for this theme so far : {int(score)}/{int(maxPoints * pos_num)}\n\n"
                                             )
                                     bmFound = True
                                     break
 
-                            if not bmFound:
-                                if debug:
-                                    with open(logNotSolved, "a") as wrongEpdFO:
-                                        wrongEpdFO.write(pos + "\n")
-
-                                    logfnFO.write(
-                                        "Engine best move is not one of the solution moves??\n\n"
-                                    )
-                                    logfnFO.write(
-                                        "Total points for this theme so far : %d/%d\n\n"
-                                        % (score, maxPoints * pos_num)
-                                    )
+                            if not bmFound and debug:
+                                with open(logNotSolved, "a") as wrongEpdFO:
+                                    wrongEpdFO.write(pos + "\n")
+                                logfnFO.write(
+                                    "Engine best move is not one of the solution moves??\n\n"
+                                )
+                                logfnFO.write(
+                                    f"Total points for this theme so far : {int(score)}/{int(maxPoints * pos_num)}\n\n"
+                                )
 
                             break
                     else:
-                        if debug:
-                            if "info" in eline or "bestmove" in eline:
-                                logfnFO.write(
-                                    "%s << %s\n"
-                                    % (datetime.datetime.now().isoformat(), eline.strip())
-                                )
+                        if debug and ("info" in eline or "bestmove" in eline):
+                            logfnFO.write(
+                                f"{datetime.datetime.now().isoformat()!s} << {eline.strip()!s}\n"
+                            )
 
                         if "time" in eline and "info" in eline:
                             a = eline.strip()
@@ -669,12 +684,10 @@ def analyze_pos(
                                         if debug:
                                             logfnFO.write("Engine best move is correct!!\n")
                                             logfnFO.write(
-                                                "Position points earned             : %d\n"
-                                                % (scoreList[i])
+                                                f"Position points earned             : {int(scoreList[i])}\n"
                                             )
                                             logfnFO.write(
-                                                "Total points for this theme so far : %d/%d\n\n"
-                                                % (score, maxPoints * pos_num)
+                                                f"Total points for this theme so far : {int(score)}/{int(maxPoints * pos_num)}\n\n"
                                             )
                                     else:
                                         if debug:
@@ -682,28 +695,23 @@ def analyze_pos(
                                                 "Engine best move is in alternative moves!\n"
                                             )
                                             logfnFO.write(
-                                                "Position points earned             : %d\n"
-                                                % (scoreList[i])
+                                                f"Position points earned             : {int(scoreList[i])}\n"
                                             )
                                             logfnFO.write(
-                                                "Total points for this theme so far : %d/%d\n\n"
-                                                % (score, maxPoints * pos_num)
+                                                f"Total points for this theme so far : {int(score)}/{int(maxPoints * pos_num)}\n\n"
                                             )
                                     bmFound = True
                                     break
 
-                            if not bmFound:
-                                if debug:
-                                    with open(logNotSolved, "a") as wrongEpdFO:
-                                        wrongEpdFO.write(pos + "\n")
-
-                                    logfnFO.write(
-                                        "Engine best move is not one of the solution moves??\n\n"
-                                    )
-                                    logfnFO.write(
-                                        "Total points for this theme so far : %d/%d\n\n"
-                                        % (score, maxPoints * pos_num)
-                                    )
+                            if not bmFound and debug:
+                                with open(logNotSolved, "a") as wrongEpdFO:
+                                    wrongEpdFO.write(pos + "\n")
+                                logfnFO.write(
+                                    "Engine best move is not one of the solution moves??\n\n"
+                                )
+                                logfnFO.write(
+                                    f"Total points for this theme so far : {int(score)}/{int(maxPoints * pos_num)}\n\n"
+                                )
 
                             break  # bestmove is found
 
@@ -714,7 +722,9 @@ def analyze_pos(
             scorePercent = 0.0
 
         if debug:
-            logfnFO.write("Total points for %s: %d/%d\n\n" % (idItem, score, maxPoints * pos_num))
+            logfnFO.write(
+                f"Total points for {idItem!s}: {int(score)}/{int(maxPoints * pos_num)}\n\n"
+            )
 
         # Save the data
         ResultData.append([idItem, pos_num, score, scorePercent, bmCnt])
@@ -743,40 +753,36 @@ def analyze_pos(
         numPositions = count_positions(inFile)
 
         # Result matrix
-        resFO.write("%s v%s\n" % (APP_NAME, __version__))
-        resFO.write("Engine: %s\n" % (ENG_ID_NAME))
+        resFO.write(f"{APP_NAME!s} v{__version__!s}\n")
+        resFO.write(f"Engine: {ENG_ID_NAME!s}\n")
         if proto == 0:  # UCI
             resFO.write(
-                "Hash: %d, Threads: %d, time/pos: %0.3fs\n\n"
-                % (hashv, threadsv, float(stime) / 1000)
+                f"Hash: {int(hashv)}, Threads: {int(threadsv)}, time/pos: {float(stime) / 1000:.3f}s\n\n"
             )
-            resFO.write("Number of positions in %s: %d\n" % (inFile, numPositions))
+            resFO.write(f"Number of positions in {inFile!s}: {int(numPositions)}\n")
             resFO.write(
-                "Max score = %d x %d = %d\n" % (numPositions, maxPoints, numPositions * maxPoints)
+                f"Max score = {int(numPositions)} x {int(maxPoints)} = {int(numPositions * maxPoints)}\n"
             )
         else:
             if nSt:
-                resFO.write("Number of positions in %s: %d\n" % (inFile, numPositions))
+                resFO.write(f"Number of positions in {inFile!s}: {int(numPositions)}\n")
                 resFO.write(
-                    "Max score = %d x %d = %d\n"
-                    % (numPositions, maxPoints, numPositions * maxPoints)
+                    f"Max score = {int(numPositions)} x {int(maxPoints)} = {int(numPositions * maxPoints)}\n"
                 )
-                resFO.write("Estimated time/pos: %0.3fs\n" % (float(nSt)))
+                resFO.write(f"Estimated time/pos: {float(nSt):.3f}s\n")
             else:
-                resFO.write("Number of positions in %s: %d\n" % (inFile, numPositions))
+                resFO.write(f"Number of positions in {inFile!s}: {int(numPositions)}\n")
                 resFO.write(
-                    "Max score = %d x %d = %d\n"
-                    % (numPositions, maxPoints, numPositions * maxPoints)
+                    f"Max score = {int(numPositions)} x {int(maxPoints)} = {int(numPositions * maxPoints)}\n"
                 )
                 resFO.write(
-                    "Estimated time/pos: %0.3fs\n"
-                    % (float((minutePart * 60) + secondPart) / nWBmps)
+                    f"Estimated time/pos: {float(minutePart * 60 + secondPart) / nWBmps:.3f}s\n"
                 )
 
         seconds = timeEnd - timeStart
         m, s = divmod(seconds, 60)
         h, m = divmod(m, 60)
-        resFO.write("Test duration: %02dh:%02dm:%02ds\n" % (h, m, s))
+        resFO.write(f"Test duration: {int(h):02d}h:{int(m):02d}m:{int(s):02d}s\n")
 
         at = 30  # 30ms added time
         if proto:  # WB
@@ -793,20 +799,20 @@ def analyze_pos(
             et = (totalPos * stime) / 1000 + totalPos * at / 1000
         m, s = divmod(et, 60)
         h, m = divmod(m, 60)
-        resFO.write("Expected time to finish: %02dh:%02dm:%02ds\n" % (h, m, s))
+        resFO.write(f"Expected time to finish: {int(h):02d}h:{int(m):02d}m:{int(s):02d}s\n")
         if proto:  # winboard
             if nSt:
                 if isinstance(nSt, int):
-                    resFO.write("Command: st %d\n" % (nSt))
+                    resFO.write(f"Command: st {int(nSt)}\n")
                 else:
-                    resFO.write("Command: st %0.1f\n" % (nSt))
+                    resFO.write(f"Command: st {nSt:.1f}\n")
             else:
                 if secondPart:
                     resFO.write(
-                        "Command: level %d %d:%d %d\n" % (nWBmps, minutePart, secondPart, incPart)
+                        f"Command: level {int(nWBmps)} {int(minutePart)}:{int(secondPart)} {int(incPart)}\n"
                     )
                 else:
-                    resFO.write("Command: level %d %d %d\n" % (nWBmps, minutePart, incPart))
+                    resFO.write(f"Command: level {int(nWBmps)} {int(minutePart)} {int(incPart)}\n")
 
         if bCalculateRating:
             slope = 44.523
@@ -814,154 +820,32 @@ def analyze_pos(
             if totalPos:
                 sp = 100 * float(totalScore) / (maxPoints * totalPos)
                 Rating = slope * sp + intercept
-                resFO.write("STS rating: %0.0f\n" % (Rating))
+                resFO.write(f"STS rating: {Rating:.0f}\n")
 
         resFO.write("\n")
 
-        resFO.write(
-            "%8s %6s %6s %6s %6s %6s %6s %6s %6s %6s %6s %6s %6s %6s %6s %6s %6s\n"
-            % (
-                "STS ID",
-                "STS1",
-                "STS2",
-                "STS3",
-                "STS4",
-                "STS5",
-                "STS6",
-                "STS7",
-                "STS8",
-                "STS9",
-                "STS10",
-                "STS11",
-                "STS12",
-                "STS13",
-                "STS14",
-                "STS15",
-                "ALL",
-            )
-        )
+        # Keep the fixed-width text report compatible with the original STS tables.
+        def write_row(label, values, fmt):
+            cells = " ".join(format(value, fmt) for value in values)
+            resFO.write(f"{label:>8} {cells}\n")
 
-        resFO.write(
-            "%8s %6d %6d %6d %6d %6d %6d %6d %6d %6d %6d %6d %6d %6d %6d %6d %6d\n"
-            % (
-                "NumPos",
-                r[0][1],
-                r[1][1],
-                r[2][1],
-                r[3][1],
-                r[4][1],
-                r[5][1],
-                r[6][1],
-                r[7][1],
-                r[8][1],
-                r[9][1],
-                r[10][1],
-                r[11][1],
-                r[12][1],
-                r[13][1],
-                r[14][1],
-                totalPos,
-            )
-        )
-
-        resFO.write(
-            "%8s %6d %6d %6d %6d %6d %6d %6d %6d %6d %6d %6d %6d %6d %6d %6d %6d\n"
-            % (
-                "BestCnt",
-                r[0][4],
-                r[1][4],
-                r[2][4],
-                r[3][4],
-                r[4][4],
-                r[5][4],
-                r[6][4],
-                r[7][4],
-                r[8][4],
-                r[9][4],
-                r[10][4],
-                r[11][4],
-                r[12][4],
-                r[13][4],
-                r[14][4],
-                totalBm,
-            )
-        )
-
-        resFO.write(
-            "%8s %6d %6d %6d %6d %6d %6d %6d %6d %6d %6d %6d %6d %6d %6d %6d %6d\n"
-            % (
-                "Score",
-                r[0][2],
-                r[1][2],
-                r[2][2],
-                r[3][2],
-                r[4][2],
-                r[5][2],
-                r[6][2],
-                r[7][2],
-                r[8][2],
-                r[9][2],
-                r[10][2],
-                r[11][2],
-                r[12][2],
-                r[13][2],
-                r[14][2],
-                totalScore,
-            )
-        )
-
+        themes = r[:15]
+        write_row("STS ID", [*(f"STS{i}" for i in range(1, 16)), "ALL"], ">6")
+        write_row("NumPos", [*(int(t[1]) for t in themes), int(totalPos)], "6d")
+        write_row("BestCnt", [*(int(t[4]) for t in themes), int(totalBm)], "6d")
+        write_row("Score", [*(int(t[2]) for t in themes), int(totalScore)], "6d")
         if maxScore:
-            resFO.write(
-                "%8s %6.1f %6.1f %6.1f %6.1f %6.1f %6.1f %6.1f %6.1f %6.1f %6.1f %6.1f %6.1f %6.1f %6.1f %6.1f %6.1f\n"
-                % (
-                    "Score(%)",
-                    r[0][3],
-                    r[1][3],
-                    r[2][3],
-                    r[3][3],
-                    r[4][3],
-                    r[5][3],
-                    r[6][3],
-                    r[7][3],
-                    r[8][3],
-                    r[9][3],
-                    r[10][3],
-                    r[11][3],
-                    r[12][3],
-                    r[13][3],
-                    r[14][3],
-                    100 * float(totalScore) / maxScore,
-                )
+            write_row(
+                "Score(%)", [*(t[3] for t in themes), 100 * float(totalScore) / maxScore], "6.1f"
             )
         if bCalculateRating:
             sp = 100 * float(totalScore) / (maxPoints * totalPos)
             Rating = slope * sp + intercept
-            resFO.write(
-                "%8s %6.0f %6.0f %6.0f %6.0f %6.0f %6.0f %6.0f %6.0f %6.0f %6.0f %6.0f %6.0f %6.0f %6.0f %6.0f %6.0f\n"
-                % (
-                    "Rating",
-                    slope * r[0][3] + intercept,
-                    slope * r[1][3] + intercept,
-                    slope * r[2][3] + intercept,
-                    slope * r[3][3] + intercept,
-                    slope * r[4][3] + intercept,
-                    slope * r[5][3] + intercept,
-                    slope * r[6][3] + intercept,
-                    slope * r[7][3] + intercept,
-                    slope * r[8][3] + intercept,
-                    slope * r[9][3] + intercept,
-                    slope * r[10][3] + intercept,
-                    slope * r[11][3] + intercept,
-                    slope * r[12][3] + intercept,
-                    slope * r[13][3] + intercept,
-                    slope * r[14][3] + intercept,
-                    Rating,
-                )
-            )
+            write_row("Rating", [*(slope * t[3] + intercept for t in themes), Rating], "6.0f")
 
         resFO.write("\n:: STS ID and Titles ::\n")
         for i, n in enumerate(STS_TITLE):
-            resFO.write("STS %02d: %s\n" % (i + 1, n))
+            resFO.write(f"STS {int(i + 1):02d}: {n!s}\n")
 
         resFO.write("\n")
 
@@ -977,7 +861,7 @@ def analyze_pos(
             idNum = idNum[1].split(".")
             idNum = int(idNum[0])
             resFO.write(
-                '%d. STS %02d, %4.1f%%, "%s"\n' % (i + 1, idNum, n[3], STS_TITLE[idNum - 1])
+                f'{int(i + 1)}. STS {int(idNum):02d}, {n[3]:4.1f}%, "{STS_TITLE[idNum - 1]!s}"\n'
             )
             if i > 3:
                 break
@@ -994,7 +878,7 @@ def analyze_pos(
             idNum = idNum[1].split(".")
             idNum = int(idNum[0])
             resFO.write(
-                '%d. STS %02d, %4.1f%%, "%s"\n' % (i + 1, idNum, n[3], STS_TITLE[idNum - 1])
+                f'{int(i + 1)}. STS {int(idNum):02d}, {n[3]:4.1f}%, "{STS_TITLE[idNum - 1]!s}"\n'
             )
             if i > 3:
                 break
@@ -1002,13 +886,12 @@ def analyze_pos(
         resFO.write("\n")
 
     if debug:
-        logfnFO.write("Test duration: %0.1fs\n" % (float(timeEnd - timeStart)))
-        logfnFO.close()
+        logfnFO.write(f"Test duration: {float(timeEnd - timeStart):.1f}s\n")
 
 
 def main(argv):
 
-    ShowPlatform("%s v%s\n" % (APP_NAME, __version__))
+    ShowPlatform(f"{APP_NAME!s} v{__version__!s}\n")
 
     sFile = None
     sEngine = None
@@ -1027,7 +910,7 @@ def main(argv):
     maxpoint = 10
 
     try:
-        opts, args = getopt.getopt(
+        opts, _args = getopt.getopt(
             argv,
             "f:e:h:t:",
             [
@@ -1095,44 +978,40 @@ def main(argv):
     else:
         # Verify engine exists
         if sProto == "uci" and not os.path.isfile(sEngine):
-            print("engine %s is missing" % sEngine)
+            print(f"engine {sEngine!s} is missing")
             input("Press enter key to exit")
             sys.exit(1)
         # Verify if file exists
         if not os.path.isfile(sFile):
-            print("test file %s is missing" % sFile)
+            print(f"test file {sFile!s} is missing")
             input("Press enter key to exit")
             sys.exit(1)
-        print("\nEngine: %s" % (sEngine))
+        print(f"\nEngine: {sEngine!s}")
         if protocol == 0:
             print(
-                "Hash: %d, Threads: %d, MoveTime: %0.1fs"
-                % (nHash, nThreads, float(nMoveTime) / 1000)
+                f"Hash: {int(nHash)}, Threads: {int(nThreads)}, MoveTime: {float(nMoveTime) / 1000:.1f}s"
             )
         numberOfPositions = count_positions(sFile)
-        print("Number of positions in %s: %d\n" % (sFile, numberOfPositions))
+        print(f"Number of positions in {sFile!s}: {int(numberOfPositions)}\n")
 
         if sProto == "uci":
-            if nMoveTime < 50:
-                nMoveTime = 50
+            nMoveTime = max(nMoveTime, 50)
         else:
-            if nMoveTime < 1000:
-                nMoveTime = 1000
+            nMoveTime = max(nMoveTime, 1000)
 
         analysisTime = 50
         if bRate:
             myTime = 2.5534  # sec in intel i7-2600k
             yourTime = timeit.timeit('"-".join(str(n) for n in range(100))', number=100000)
-            print("Your bench : %0.6fs" % (yourTime))
-            print("My bench   : %0.6fs" % (myTime))
+            print(f"Your bench : {yourTime:.6f}s")
+            print(f"My bench   : {myTime:.6f}s")
 
             if protocol == WB:
                 bRate = False
             else:
                 analysisTime = 200 * yourTime / myTime
-                if analysisTime < 50:
-                    analysisTime = 50  # ms
-                print("Analysis Time to get CCRL 40/4 rating estimate : %0.0fms" % (analysisTime))
+                analysisTime = max(analysisTime, 50)  # ms
+                print(f"Analysis Time to get CCRL 40/4 rating estimate : {analysisTime:.0f}ms")
                 analysisTime = int(analysisTime)
 
         analyze_pos(

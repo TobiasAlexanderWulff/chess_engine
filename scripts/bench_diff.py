@@ -4,16 +4,16 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from typing import Any, Dict, List, Tuple
+from typing import Any
 
 
-def load(path: str) -> Dict[str, Any]:
+def load(path: str) -> dict[str, Any]:
     with open(path, "r", encoding="utf-8") as f:
         return json.load(f)
 
 
-def index_by_id(results: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
-    idx: Dict[str, Dict[str, Any]] = {}
+def index_by_id(results: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    idx: dict[str, dict[str, Any]] = {}
     for r in results:
         rid = str(r.get("id") or r.get("name"))
         if not rid:
@@ -30,8 +30,8 @@ def pct(old: int, new: int) -> str:
     return f"{(new - old) * 100.0 / old:+.1f}%"
 
 
-def format_row(cols: List[str], widths: List[int]) -> str:
-    parts: List[str] = []
+def format_row(cols: list[str], widths: list[int]) -> str:
+    parts: list[str] = []
     for i, c in enumerate(cols):
         w = widths[i]
         parts.append(c.ljust(w))
@@ -63,8 +63,8 @@ def main() -> None:
     idx_new = index_by_id(new_results)
 
     # Build per-position rows for ids present in both
-    rows: List[Dict[str, Any]] = []
-    missing: List[str] = []
+    rows: list[dict[str, Any]] = []
+    missing: list[str] = []
     for rid, ro in idx_old.items():
         rn = idx_new.get(rid)
         if rn is None:
@@ -98,7 +98,7 @@ def main() -> None:
         rows = rows[: args.limit]
 
     # Overall summary (recompute to be robust)
-    def totals(rs: List[Dict[str, Any]]) -> Tuple[int, int, int]:
+    def totals(rs: list[dict[str, Any]]) -> tuple[int, int, int]:
         total_nodes = sum(int(r.get("nodes", 0)) for r in rs)
         total_time = sum(int(r.get("time_ms", 0)) for r in rs)
         overall_nps = int(total_nodes * 1000 / total_time) if total_time > 0 else 0

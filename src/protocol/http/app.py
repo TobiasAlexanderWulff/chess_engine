@@ -2,25 +2,24 @@ from __future__ import annotations
 
 import logging
 import os
-from typing import Any, Dict, Optional
+from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, Field
 
+from ...assets.book import open_book
+from ...engine.game import Game
+from ...engine.move import parse_uci
+from ...engine.perft import perft as perft_nodes
+from ...search.service import SearchService
 from .error import (
     exception_handler,
     http_exception_handler,
     request_validation_exception_handler,
 )
 from .logging_middleware import RequestIDLoggingMiddleware
-from ...engine.game import Game
-from ...engine.move import parse_uci
-from ...search.service import SearchService
-from ...engine.perft import perft as perft_nodes
 from .session import InMemorySessionStore
-from ...assets.book import open_book
-
 
 logger = logging.getLogger(__name__)
 
@@ -39,12 +38,12 @@ class MoveRequest(BaseModel):
 
 
 class SearchRequest(BaseModel):
-    depth: Optional[int] = Field(default=None, ge=1, le=64)
-    movetime_ms: Optional[int] = Field(default=None, ge=1)
-    tt_max_entries: Optional[int] = Field(default=None, ge=1)
-    enable_profiling: Optional[bool] = Field(default=False)
-    use_book: Optional[bool] = Field(default=True)
-    book_random: Optional[bool] = Field(default=False)
+    depth: int | None = Field(default=None, ge=1, le=64)
+    movetime_ms: int | None = Field(default=None, ge=1)
+    tt_max_entries: int | None = Field(default=None, ge=1)
+    enable_profiling: bool | None = Field(default=False)
+    use_book: bool | None = Field(default=True)
+    book_random: bool | None = Field(default=False)
 
 
 class GameState(BaseModel):
@@ -55,7 +54,7 @@ class GameState(BaseModel):
     checkmate: bool
     stalemate: bool
     draw: bool
-    last_move: Optional[str]
+    last_move: str | None
     move_history: list[str]
 
 
@@ -79,10 +78,11 @@ def create_app() -> FastAPI:
     try:
         book = open_book(book_path) if book_path else None
     except Exception:
+        logger.debug("Could not load optional opening book", exc_info=True)
         book = None
 
     @app.get("/healthz")
-    async def healthz() -> Dict[str, str]:
+    async def healthz() -> dict[str, str]:
         return {"status": "ok"}
 
     @app.post("/api/games", response_model=CreateGameResponse)
@@ -152,7 +152,7 @@ def create_app() -> FastAPI:
         )
 
     @app.post("/api/games/{game_id}/search")
-    async def search(game_id: str, req: SearchRequest) -> Dict[str, Any]:
+    async def search(game_id: str, req: SearchRequest) -> dict[str, Any]:
         game = _require_game(store, game_id)
         # Opening book probe (if configured)
         if "book" in locals() and book is not None and (req.use_book is None or req.use_book):
@@ -199,7 +199,7 @@ def create_app() -> FastAPI:
             enable_profiling=bool(req.enable_profiling),
         )
         # Score object: either cp or mate (UCI-style)
-        score: Dict[str, Any]
+        score: dict[str, Any]
         if res.mate_in is not None:
             score = {"mate": res.mate_in}
         else:
@@ -238,7 +238,7 @@ def create_app() -> FastAPI:
         }
 
     @app.post("/api/perft")
-    async def perft(payload: Dict[str, Any]) -> Dict[str, Any]:
+    async def perft(payload: dict[str, Any]) -> dict[str, Any]:
         fen = payload.get("fen")
         depth = int(payload.get("depth", 1))
         if not fen:

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import threading
 import uuid
-from typing import Dict, Optional
 
 from ...engine.game import Game
 
@@ -19,9 +18,9 @@ class InMemorySessionStore:
 
     def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._games: Dict[str, Game] = {}
+        self._games: dict[str, Game] = {}
 
-    def create(self, game: Optional[Game] = None) -> str:
+    def create(self, game: Game | None = None) -> str:
         """Create a new game session and return its `game_id`."""
         gid = str(uuid.uuid4())
         if game is None:
@@ -30,7 +29,7 @@ class InMemorySessionStore:
             self._games[gid] = game
         return gid
 
-    def get(self, game_id: str) -> Optional[Game]:
+    def get(self, game_id: str) -> Game | None:
         with self._lock:
             return self._games.get(game_id)
 

@@ -20,7 +20,7 @@ def test_knight_centralization_scores_higher() -> None:
 def _mirror_and_swap_colors(fen: str) -> str:
     # Mirror ranks and swap piece colors; keep castling/ep as '-' for simplicity
     parts = fen.split()
-    board, stm, castling, ep, halfmove, fullmove = parts
+    board, stm, _castling, _ep, halfmove, fullmove = parts
     ranks = board.split("/")
     # Mirror vertically
     ranks = list(reversed(ranks))

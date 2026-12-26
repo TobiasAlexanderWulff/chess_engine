@@ -1,22 +1,23 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Callable, Dict, List, Optional, Tuple
 import time
+from collections.abc import Callable
+from contextlib import suppress
+from dataclasses import dataclass
 
+from src.engine.board import BB, BK, BN, BP, BQ, BR, WB, WK, WN, WP, WQ, WR
 from src.engine.game import Game
 from src.engine.move import Move
-from src.eval import evaluate
-from src.engine.board import WP, WN, WB, WR, WQ, WK, BP, BN, BB, BR, BQ, BK
 from src.engine.zobrist import ZOBRIST
+from src.eval import evaluate
 
 
 @dataclass
 class SearchResult:
-    best_move: Optional[Move]
-    score_cp: Optional[int]
-    mate_in: Optional[int]
-    pv: List[Move]
+    best_move: Move | None
+    score_cp: int | None
+    mate_in: int | None
+    pv: list[Move]
     nodes: int
     qnodes: int
     tt_hits: int
@@ -24,7 +25,7 @@ class SearchResult:
     fail_low: int
     tt_probes: int
     re_searches: int
-    iters: List[Dict[str, int]]
+    iters: list[dict[str, int]]
     tt_exact_hits: int
     tt_lower_hits: int
     tt_upper_hits: int
@@ -56,33 +57,34 @@ class SearchService:
         self,
         game: Game,
         depth: int = 1,
-        movetime_ms: Optional[int] = None,
-        tt_max_entries: Optional[int] = None,
+        movetime_ms: int | None = None,
+        tt_max_entries: int | None = None,
         *,
         enable_pvs: bool = True,
         enable_nmp: bool = True,
         enable_lmr: bool = True,
         enable_futility: bool = True,
         enable_profiling: bool = False,
-        king_see_prune_threshold: Optional[int] = None,
+        king_see_prune_threshold: int | None = None,
         enable_quiet_pin_prefilter: bool = False,
-        on_iter: Optional[
+        on_iter: (
             Callable[
                 [
                     int,  # depth
                     int,  # time_ms since start
                     int,  # nodes (cumulative)
                     int,  # qnodes (cumulative)
-                    Optional[int],  # score_cp
-                    Optional[int],  # mate_in
-                    List[Move],  # pv
+                    int | None,  # score_cp
+                    int | None,  # mate_in
+                    list[Move],  # pv
                     int,  # seldepth
                     int,  # tt_hits (cumulative)
                     int,  # hashfull (permille)
                 ],
                 None,
             ]
-        ] = None,
+            | None
+        ) = None,
     ) -> SearchResult:
         """Search a game to the requested depth using negamax alpha-beta.
 
@@ -122,7 +124,7 @@ class SearchService:
         q_king_cap_see_pruned = 0
         q_evasions_generated = 0
         # Repetition tracking: seed counts from the game so threefold inside search is detected
-        rep_counts: Dict[int, int] = dict(getattr(game, "repetition", {}))
+        rep_counts: dict[int, int] = dict(getattr(game, "repetition", {}))
         tt_probes = 0
         tt_hits = 0
         tt_exact_hits = 0
@@ -137,10 +139,10 @@ class SearchService:
             depth: int
             flag: str  # "EXACT", "LOWER", "UPPER"
             score: int
-            best: Optional[Move]
+            best: Move | None
             gen: int
 
-        tt: Dict[int, TTEntry] = {}
+        tt: dict[int, TTEntry] = {}
         generation = 0
 
         INF = 10_000_000
@@ -148,7 +150,7 @@ class SearchService:
         seldepth_iter = 0
         seldepth_global = 0
 
-        def probe(alpha: int, beta: int, d: int) -> Optional[Tuple[int, Optional[Move]]]:
+        def probe(alpha: int, beta: int, d: int) -> tuple[int, Move | None] | None:
             nonlocal tt_probes, tt_hits, tt_exact_hits, tt_lower_hits, tt_upper_hits
             tt_probes += 1
             e = tt.get(board.zobrist_hash)
@@ -169,7 +171,7 @@ class SearchService:
             return None
 
         def store(
-            depth_left: int, score: int, alpha_orig: int, beta: int, best: Optional[Move]
+            depth_left: int, score: int, alpha_orig: int, beta: int, best: Move | None
         ) -> None:
             # Avoid polluting TT if we are out of time
             if movetime_ms is not None and time_up:
@@ -212,8 +214,8 @@ class SearchService:
                     tt.pop(k, None)
 
         # Killer moves (two per ply) and history heuristic
-        killers: Dict[int, List[Move]] = {}
-        history: Dict[Tuple[str, int, int], int] = {}
+        killers: dict[int, list[Move]] = {}
+        history: dict[tuple[str, int, int], int] = {}
 
         # Time control
         start = time.perf_counter()
@@ -228,7 +230,7 @@ class SearchService:
                 time_up = True
             return time_up
 
-        def is_tt_equal(a: Optional[Move], b: Move) -> bool:
+        def is_tt_equal(a: Move | None, b: Move) -> bool:
             return (
                 a is not None
                 and a.from_sq == b.from_sq
@@ -237,7 +239,7 @@ class SearchService:
             )
 
         # --- SEE helpers ---
-        def piece_on_square(sq: int) -> Optional[int]:
+        def piece_on_square(sq: int) -> int | None:
             for p in range(12):
                 if (board.bb[p] >> sq) & 1:
                     return p
@@ -292,7 +294,7 @@ class SearchService:
                             attackers |= 1 << o
 
             # Sliders (bishops/rooks/queens)
-            def ray_dirs(diagonals: bool) -> List[Tuple[int, int]]:
+            def ray_dirs(diagonals: bool) -> list[tuple[int, int]]:
                 return (
                     [(-1, -1), (1, -1), (-1, 1), (1, 1)]
                     if diagonals
@@ -371,7 +373,7 @@ class SearchService:
             if attacker_piece is None:
                 return 0
 
-            gain: List[int] = [victim_value]
+            gain: list[int] = [victim_value]
             removed_mask = 0
             # Remove victim
             occ &= ~(1 << victim_sq)
@@ -418,12 +420,10 @@ class SearchService:
                 gain[i] = -max(-gain[i], gain[i + 1])
             return gain[0]
 
-        def negamax(d: int, alpha: int, beta: int, ply: int = 0) -> Tuple[int, List[Move]]:
+        def negamax(d: int, alpha: int, beta: int, ply: int = 0) -> tuple[int, list[Move]]:
             nonlocal nodes, seldepth_iter, seldepth_global
-            if ply > seldepth_iter:
-                seldepth_iter = ply
-            if ply > seldepth_global:
-                seldepth_global = ply
+            seldepth_iter = max(seldepth_iter, ply)
+            seldepth_global = max(seldepth_global, ply)
             nodes += 1
 
             # Leaf or terminal
@@ -470,7 +470,7 @@ class SearchService:
 
             # TT probe
             hit = probe(alpha, beta, d)
-            tt_move: Optional[Move] = None
+            tt_move: Move | None = None
             if hit is not None:
                 score, m = hit
                 # We cannot recover PV reliably from table; use cutoff only
@@ -558,7 +558,7 @@ class SearchService:
                 20000,  # black P N B R Q K
             ]
 
-            def attacker_piece_index(mv: Move) -> Optional[int]:
+            def attacker_piece_index(mv: Move) -> int | None:
                 # Determine which piece is moving from the origin square
                 if board.side_to_move == "w":
                     own = (WP, WN, WB, WR, WQ, WK)
@@ -569,7 +569,7 @@ class SearchService:
                         return p
                 return None
 
-            def victim_piece_index(mv: Move) -> Optional[int]:
+            def victim_piece_index(mv: Move) -> int | None:
                 # Determine captured piece on destination (or EP pawn)
                 if board.ep_square is not None and mv.to_sq == board.ep_square:
                     return BP if board.side_to_move == "w" else WP
@@ -610,9 +610,9 @@ class SearchService:
             legal.sort(key=move_score, reverse=True)
 
             best_score = -INF
-            best_line: List[Move] = []
+            best_line: list[Move] = []
             alpha_orig = alpha
-            best_move: Optional[Move] = None
+            best_move: Move | None = None
             # Stand-pat for futility thresholds (side to move perspective)
             base_eval = evaluate(board)
             stand_pat = base_eval if board.side_to_move == "w" else -base_eval
@@ -623,9 +623,8 @@ class SearchService:
                 is_capture = ((occ_opp >> m.to_sq) & 1) == 1 or (
                     board.ep_square is not None and m.to_sq == board.ep_square
                 )
-                if is_capture and d <= 2:
-                    if see(m) < 0:
-                        continue
+                if is_capture and d <= 2 and see(m) < 0:
+                    continue
                 # Futility pruning at the horizon (very conservative)
                 # Skip quiet moves unlikely to raise alpha at depth 1
                 if (
@@ -684,8 +683,7 @@ class SearchService:
                     best_score = score
                     best_line = [m] + child_pv
                     best_move = m
-                if score > alpha:
-                    alpha = score
+                alpha = max(alpha, score)
                 if alpha >= beta:
                     # Fail-high cutoff
                     store(d, best_score, alpha_orig, beta, best_move)
@@ -708,13 +706,11 @@ class SearchService:
             store(d, best_score, alpha_orig, beta, best_move)
             return best_score, best_line
 
-        def qsearch(alpha: int, beta: int, ply: int) -> Tuple[int, List[Move]]:
+        def qsearch(alpha: int, beta: int, ply: int) -> tuple[int, list[Move]]:
             nonlocal nodes, qnodes, seldepth_iter, seldepth_global, gen_time_q_ns
             nonlocal q_cap_candidates, q_king_cap_candidates, q_king_cap_see_pruned, q_evasions_generated
-            if ply > seldepth_iter:
-                seldepth_iter = ply
-            if ply > seldepth_global:
-                seldepth_global = ply
+            seldepth_iter = max(seldepth_iter, ply)
+            seldepth_global = max(seldepth_global, ply)
             nodes += 1
             qnodes += 1
 
@@ -744,13 +740,12 @@ class SearchService:
                 # Not in check: consider stand-pat cutoff
                 if stand_pat >= beta:
                     return stand_pat, []
-                if stand_pat > alpha:
-                    alpha = stand_pat
+                alpha = max(alpha, stand_pat)
 
             # Opponent occupancy not required here; kept implicit in victim detection
 
             # Candidate moves: evasions when in check; otherwise capture-only
-            moves_q: List[Move]
+            moves_q: list[Move]
             if in_check_now:
                 moves_q = board.generate_evasions_fast()
             else:
@@ -767,7 +762,7 @@ class SearchService:
             # Use simple MVV-LVA ordering for captures
             piece_vals = [100, 320, 330, 500, 900, 20000] * 2
 
-            def attacker_piece_index(mv: Move) -> Optional[int]:
+            def attacker_piece_index(mv: Move) -> int | None:
                 if board.side_to_move == "w":
                     own = (WP, WN, WB, WR, WQ, WK)
                 else:
@@ -777,7 +772,7 @@ class SearchService:
                         return p
                 return None
 
-            def victim_piece_index(mv: Move) -> Optional[int]:
+            def victim_piece_index(mv: Move) -> int | None:
                 if board.ep_square is not None and mv.to_sq == board.ep_square:
                     return BP if board.side_to_move == "w" else WP
                 if board.side_to_move == "w":
@@ -807,7 +802,7 @@ class SearchService:
 
             moves_q.sort(key=cap_score, reverse=True)
 
-            best_line: List[Move] = []
+            best_line: list[Move] = []
             for m in moves_q:
                 # Small SEE gate: skip obviously losing king captures when not in check
                 if not in_check_now:
@@ -843,12 +838,12 @@ class SearchService:
 
         # Iterative deepening from 1..depth with basic time control
         last_score = 0
-        last_pv: List[Move] = []
+        last_pv: list[Move] = []
         completed_depth = 0
         fail_high = 0
         fail_low = 0
         re_searches = 0
-        iters: List[Dict[str, int]] = []
+        iters: list[dict[str, int]] = []
 
         prev_nodes = 0
         prev_qnodes = 0
@@ -881,20 +876,21 @@ class SearchService:
                 if on_iter is not None:
                     elapsed_ms_total = int((time.perf_counter() - start) * 1000)
                     # Derive mate_in if within mate window
-                    mate_in_cb: Optional[int] = None
+                    mate_in_cb: int | None = None
                     if abs(score) >= MATE_SCORE - 128:
                         mate_in_cb = (
                             (MATE_SCORE - score + 1) // 2
                             if score > 0
                             else -((MATE_SCORE + score + 1) // 2)
                         )
-                    score_cp_cb: Optional[int] = None if mate_in_cb is not None else score
+                    score_cp_cb: int | None = None if mate_in_cb is not None else score
                     # Compute hashfull in permille if capacity known
                     if tt_max_entries is not None and tt_max_entries > 0:
                         hashfull = int(min(1000, (len(tt) * 1000) / tt_max_entries))
                     else:
                         hashfull = 0
-                    try:
+                    # A failing observer must not interrupt the search.
+                    with suppress(Exception):
                         on_iter(
                             d,
                             elapsed_ms_total,
@@ -907,8 +903,6 @@ class SearchService:
                             tt_hits,
                             hashfull,
                         )
-                    except Exception:
-                        pass
                 prev_nodes, prev_qnodes = nodes, qnodes
                 prev_fail_high, prev_fail_low = fail_high, fail_low
                 if time_up:
@@ -952,19 +946,20 @@ class SearchService:
             # Streaming callback with cumulative metrics
             if on_iter is not None:
                 elapsed_ms_total = int((time.perf_counter() - start) * 1000)
-                mate_in_cb2: Optional[int] = None
+                mate_in_cb2: int | None = None
                 if abs(score) >= MATE_SCORE - 128:
                     mate_in_cb2 = (
                         (MATE_SCORE - score + 1) // 2
                         if score > 0
                         else -((MATE_SCORE + score + 1) // 2)
                     )
-                score_cp_cb2: Optional[int] = None if mate_in_cb2 is not None else score
+                score_cp_cb2: int | None = None if mate_in_cb2 is not None else score
                 if tt_max_entries is not None and tt_max_entries > 0:
                     hashfull2 = int(min(1000, (len(tt) * 1000) / tt_max_entries))
                 else:
                     hashfull2 = 0
-                try:
+                # A failing observer must not interrupt the search.
+                with suppress(Exception):
                     on_iter(
                         d,
                         elapsed_ms_total,
@@ -977,8 +972,6 @@ class SearchService:
                         tt_hits,
                         hashfull2,
                     )
-                except Exception:
-                    pass
             prev_nodes, prev_qnodes = nodes, qnodes
             prev_fail_high, prev_fail_low = fail_high, fail_low
             if time_up:
@@ -991,7 +984,7 @@ class SearchService:
         )
 
         # Mate distance extraction
-        mate_in: Optional[int] = None
+        mate_in: int | None = None
         if abs(last_score) >= MATE_SCORE - 128:  # within mate window
             # Convert to plies to mate from root.
             if last_score > 0:

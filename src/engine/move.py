@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
-
 
 PROMOTION_PIECES = {"q", "r", "b", "n"}
 
@@ -19,7 +17,7 @@ class Move:
 
     from_sq: int
     to_sq: int
-    promotion: Optional[str] = None
+    promotion: str | None = None
 
     def to_uci(self) -> str:
         """Serialize the move into long algebraic UCI form.
@@ -47,7 +45,7 @@ def parse_uci(uci: str) -> Move:
         raise ValueError(f"invalid UCI move length: {uci!r}")
     from_sq = str_to_square(uci[0:2])
     to_sq = str_to_square(uci[2:4])
-    promo: Optional[str] = None
+    promo: str | None = None
     if len(uci) == 5:
         promo = uci[4].lower()
         if promo not in PROMOTION_PIECES:

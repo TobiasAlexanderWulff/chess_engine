@@ -7,8 +7,8 @@ import shlex
 import subprocess
 import sys
 import time
+from contextlib import nullcontext, suppress
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
 
 try:
     import chess
@@ -26,9 +26,9 @@ UCI_MOVE_RE = re.compile(r"^[a-h][1-8][a-h][1-8][qrbnQRBN]?$")
 @dataclass
 class EPDRecord:
     fen: str
-    bm: List[str]
-    am: List[str]
-    meta: Dict[str, str]
+    bm: list[str]
+    am: list[str]
+    meta: dict[str, str]
     line_no: int
 
 
@@ -36,9 +36,9 @@ def looks_like_uci(move: str) -> bool:
     return bool(UCI_MOVE_RE.match(move))
 
 
-def parse_epd_line(line: str, line_no: int) -> Optional[EPDRecord]:
+def parse_epd_line(line: str, line_no: int) -> EPDRecord | None:
     s = line.strip()
-    if not s or s.startswith("#") or s.startswith(";"):
+    if not s or s.startswith(("#", ";")):
         return None
     # Tokenize by spaces while preserving quoted values for EPD ops
     parts = s.split()
@@ -59,15 +59,15 @@ def parse_epd_line(line: str, line_no: int) -> Optional[EPDRecord]:
     fen = " ".join(parts[:fen_end])
     ops_str = " ".join(parts[fen_end:])
 
-    bm: List[str] = []
-    am: List[str] = []
-    meta: Dict[str, str] = {}
+    bm: list[str] = []
+    am: list[str] = []
+    meta: dict[str, str] = {}
 
     # Parse EPD ops: key value; key value; ... values may be quoted
     tokens = shlex.split(ops_str, posix=True)
     # Reconstruct into key/value pairs terminated by ';'
     k = None
-    v_acc: List[str] = []
+    v_acc: list[str] = []
     for tok in tokens:
         if tok.endswith(";"):
             frag = tok[:-1]
@@ -97,8 +97,8 @@ def parse_epd_line(line: str, line_no: int) -> Optional[EPDRecord]:
     return EPDRecord(fen=fen, bm=bm, am=am, meta=meta, line_no=line_no)
 
 
-def parse_epd_file(path: str) -> List[EPDRecord]:
-    records: List[EPDRecord] = []
+def parse_epd_file(path: str) -> list[EPDRecord]:
+    records: list[EPDRecord] = []
     with open(path, "r", encoding="utf-8") as f:
         for i, line in enumerate(f, start=1):
             rec = parse_epd_line(line, i)
@@ -107,9 +107,9 @@ def parse_epd_file(path: str) -> List[EPDRecord]:
     return records
 
 
-def normalize_solutions_with_python_chess(fen: str, bm_tokens: List[str]) -> List[str]:
+def normalize_solutions_with_python_chess(fen: str, bm_tokens: list[str]) -> list[str]:
     board = chess.Board(fen)
-    res: List[str] = []
+    res: list[str] = []
     for tok in bm_tokens:
         t = tok.strip()
         if not t:
@@ -121,7 +121,7 @@ def normalize_solutions_with_python_chess(fen: str, bm_tokens: List[str]) -> Lis
         try:
             move = board.parse_san(t)
             res.append(move.uci())
-        except Exception:
+        except ValueError:
             # If SAN parsing fails, skip; it's safer to not count than to mislabel
             continue
     return res
@@ -130,11 +130,9 @@ def normalize_solutions_with_python_chess(fen: str, bm_tokens: List[str]) -> Lis
 class UCIEngine:
     def __init__(self, path: str):
         self.path = path
-        self.proc: Optional[subprocess.Popen] = None
+        self.proc: subprocess.Popen | None = None
 
-    def start(
-        self, threads: Optional[int] = None, hash_mb: Optional[int] = None, timeout: float = 5.0
-    ):
+    def start(self, threads: int | None = None, hash_mb: int | None = None, timeout: float = 5.0):
         self.proc = subprocess.Popen(
             [self.path],
             stdin=subprocess.PIPE,
@@ -177,11 +175,11 @@ class UCIEngine:
     def go(
         self,
         fen: str,
-        movetime_ms: Optional[int] = None,
-        depth: Optional[int] = None,
-        nodes: Optional[int] = None,
+        movetime_ms: int | None = None,
+        depth: int | None = None,
+        nodes: int | None = None,
         timeout_factor: float = 2.5,
-    ) -> Tuple[Optional[str], Dict[str, str]]:
+    ) -> tuple[str | None, dict[str, str]]:
         assert self.proc and self.proc.stdout
         self.send("ucinewgame")
         self.send(f"position fen {fen}")
@@ -200,7 +198,7 @@ class UCIEngine:
             self.send(f"go movetime {mt}")
             timeout_s = max(2.0, (mt / 1000.0) * timeout_factor)
 
-        bestmove: Optional[str] = None
+        bestmove: str | None = None
         end = time.time() + timeout_s
         while time.time() < end:
             line = self.proc.stdout.readline()
@@ -216,19 +214,15 @@ class UCIEngine:
 
     def quit(self):
         if self.proc:
-            try:
+            with suppress(OSError, ValueError, subprocess.SubprocessError):
                 self.send("quit")
                 try:
                     self.proc.wait(timeout=1.0)
                 except subprocess.TimeoutExpired:
                     self.proc.terminate()
-            except Exception:
-                pass
 
 
-def compare_moves(
-    engine_move: Optional[str], solutions_uci: List[str], strict: bool = False
-) -> bool:
+def compare_moves(engine_move: str | None, solutions_uci: list[str], strict: bool = False) -> bool:
     if engine_move is None:
         return False
     if strict:
@@ -237,16 +231,16 @@ def compare_moves(
 
 
 def run_suite(
-    records: List[EPDRecord],
+    records: list[EPDRecord],
     engine_path: str,
     movetime: int,
-    depth: Optional[int],
-    nodes: Optional[int],
-    threads: Optional[int],
-    hash_mb: Optional[int],
-    limit: Optional[int],
+    depth: int | None,
+    nodes: int | None,
+    threads: int | None,
+    hash_mb: int | None,
+    limit: int | None,
     strict: bool,
-    csv_path: Optional[str],
+    csv_path: str | None,
 ) -> int:
     engine = UCIEngine(engine_path)
     engine.start(threads=threads, hash_mb=hash_mb)
@@ -255,48 +249,62 @@ def run_suite(
     with_solutions = 0
     correct = 0
 
-    csv_file = open(csv_path, "w", newline="", encoding="utf-8") if csv_path else sys.stdout
-    writer = csv.writer(csv_file)
-    writer.writerow(
-        ["id", "line_no", "correct", "engine_move", "solutions", "fen", "time_ms", "depth", "nodes"]
-    )
-
     try:
-        for rec in records:
-            if limit is not None and total >= limit:
-                break
-            total += 1
-            # Normalize solutions using python-chess
-            solutions_uci = normalize_solutions_with_python_chess(rec.fen, rec.bm)
-            if solutions_uci:
-                with_solutions += 1
-
-            start = time.time()
-            bestmove, _meta = engine.go(rec.fen, movetime_ms=movetime, depth=depth, nodes=nodes)
-            elapsed_ms = int((time.time() - start) * 1000)
-
-            is_correct = (
-                compare_moves(bestmove, solutions_uci, strict=strict) if solutions_uci else False
-            )
-            if is_correct:
-                correct += 1
-
+        with (
+            open(csv_path, "w", newline="", encoding="utf-8")
+            if csv_path
+            else nullcontext(sys.stdout)
+        ) as csv_file:
+            writer = csv.writer(csv_file)
             writer.writerow(
                 [
-                    rec.meta.get("id", ""),
-                    rec.line_no,
-                    1 if is_correct else 0,
-                    bestmove or "",
-                    " ".join(solutions_uci),
-                    rec.fen,
-                    elapsed_ms,
-                    depth or "",
-                    nodes or "",
+                    "id",
+                    "line_no",
+                    "correct",
+                    "engine_move",
+                    "solutions",
+                    "fen",
+                    "time_ms",
+                    "depth",
+                    "nodes",
                 ]
             )
+
+            for rec in records:
+                if limit is not None and total >= limit:
+                    break
+                total += 1
+                # Normalize solutions using python-chess
+                solutions_uci = normalize_solutions_with_python_chess(rec.fen, rec.bm)
+                if solutions_uci:
+                    with_solutions += 1
+
+                start = time.time()
+                bestmove, _meta = engine.go(rec.fen, movetime_ms=movetime, depth=depth, nodes=nodes)
+                elapsed_ms = int((time.time() - start) * 1000)
+
+                is_correct = (
+                    compare_moves(bestmove, solutions_uci, strict=strict)
+                    if solutions_uci
+                    else False
+                )
+                if is_correct:
+                    correct += 1
+
+                writer.writerow(
+                    [
+                        rec.meta.get("id", ""),
+                        rec.line_no,
+                        1 if is_correct else 0,
+                        bestmove or "",
+                        " ".join(solutions_uci),
+                        rec.fen,
+                        elapsed_ms,
+                        depth or "",
+                        nodes or "",
+                    ]
+                )
     finally:
-        if csv_file is not sys.stdout:
-            csv_file.close()
         engine.quit()
 
     if with_solutions > 0:

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List
 
 from .board import Board
 from .move import Move
@@ -19,11 +18,11 @@ class Game:
     """
 
     board: Board
-    move_stack: List[Move] = field(default_factory=list)
-    repetition: Dict[int, int] = field(default_factory=dict)
+    move_stack: list[Move] = field(default_factory=list)
+    repetition: dict[int, int] = field(default_factory=dict)
 
     @classmethod
-    def new(cls) -> "Game":
+    def new(cls) -> Game:
         """Create a new game starting from the standard chess initial position.
 
         Returns:
@@ -33,7 +32,7 @@ class Game:
         return cls(board=Board.startpos())
 
     @classmethod
-    def from_fen(cls, fen: str) -> "Game":
+    def from_fen(cls, fen: str) -> Game:
         """Create a game with its board loaded from a FEN string.
 
         Args:
@@ -59,7 +58,7 @@ class Game:
         if h is not None:
             self.repetition[h] = self.repetition.get(h, 0) + 1
 
-    def legal_moves(self) -> List[Move]:
+    def legal_moves(self) -> list[Move]:
         """Return a list of currently legal moves for the side to move.
 
         Returns:
@@ -149,7 +148,7 @@ class Game:
         count = self.repetition.get(self.board.zobrist_hash, 0)
         return count >= 3
 
-    def move_history_uci(self) -> List[str]:
+    def move_history_uci(self) -> list[str]:
         """Return the played move list encoded in UCI long algebraic notation.
 
         Returns:

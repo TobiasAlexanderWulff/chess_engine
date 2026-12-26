@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from typing import List, Callable
 import time
+from collections.abc import Callable
 
 from src.protocol.uci.loop import UCIEngine
 
 
-def capture_writer(buf: List[str]):
+def capture_writer(buf: list[str]):
     def _w(line: str) -> None:
         buf.append(line)
 
@@ -24,7 +24,7 @@ def _wait_until(predicate: Callable[[], bool], timeout_ms: int = 1500) -> None:
 def test_go_with_time_controls():
     eng = UCIEngine()
     eng.cmd_position(["startpos"])  # type: ignore[arg-type]
-    out: List[str] = []
+    out: list[str] = []
     # Give small but non-zero times; include increments
     eng.cmd_go(["wtime", "300", "btime", "300", "winc", "50", "binc", "50"], capture_writer(out))
 

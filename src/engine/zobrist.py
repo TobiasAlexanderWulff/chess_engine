@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import List, TYPE_CHECKING
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # pragma: no cover
     from .board import Board
@@ -33,10 +33,10 @@ class Zobrist:
     - ep_file[8]: files a..h
     """
 
-    piece_square: List[List[int]]
+    piece_square: list[list[int]]
     side_to_move: int
-    castling: List[int]
-    ep_file: List[int]
+    castling: list[int]
+    ep_file: list[int]
 
     def __init__(self, seed: int = 0xC0FFEE_F00D_DEAD) -> None:
         prng = _SplitMix64(seed)
@@ -53,7 +53,7 @@ class Zobrist:
 ZOBRIST = Zobrist()
 
 
-def compute_hash_from_scratch(board: "Board") -> int:
+def compute_hash_from_scratch(board: Board) -> int:
     """Compute 64-bit Zobrist hash from a Board.
 
     Deterministic across runs given fixed ZOBRIST table.
@@ -83,7 +83,7 @@ def compute_hash_from_scratch(board: "Board") -> int:
     return h & MASK64
 
 
-def incremental_hash_update(current_hash: int, board_before: "Board", board_after: "Board") -> int:
+def incremental_hash_update(current_hash: int, board_before: Board, board_after: Board) -> int:
     """Incrementally compute Zobrist hash given before/after boards.
 
     Applies XOR toggles for all changes between `board_before` and `board_after`,

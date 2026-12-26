@@ -2,21 +2,19 @@ from __future__ import annotations
 
 import os
 import struct
-from typing import Dict, List, Optional, Tuple
-
-# Import the precomputed Polyglot random numbers
-from .polyglot_randoms import POLYGLOT_RANDOM_ARRAY
 
 from ...engine.game import Game
 from ...engine.move import Move
 
+# Import the precomputed Polyglot random numbers
+from .polyglot_randoms import POLYGLOT_RANDOM_ARRAY
 
 # Polyglot random arrays (abridged shown as assignment; full constants required)
 # The following arrays are taken from the Polyglot specification/reference.
 # piece-square randoms: [12][64]
-PG_RANDOM_PSQ: List[List[int]] = []
-PG_RANDOM_CASTLE: List[int] = []
-PG_RANDOM_EP: List[int] = []
+PG_RANDOM_PSQ: list[list[int]] = []
+PG_RANDOM_CASTLE: list[int] = []
+PG_RANDOM_EP: list[int] = []
 PG_RANDOM_TURN: int = 0
 
 
@@ -103,12 +101,10 @@ def _polyglot_hash(game: Game) -> int:
                 left = board.ep_square - 1
                 right = board.ep_square + 1
                 ok = False
-                if left >= 0 and (left % 8) != 7:
-                    if (board.bb[0] >> (left - 8)) & 1:
-                        ok = True
-                if right <= 63 and (right % 8) != 0:
-                    if (board.bb[0] >> (right - 8)) & 1:
-                        ok = True
+                if left >= 0 and (left % 8) != 7 and (board.bb[0] >> (left - 8)) & 1:
+                    ok = True
+                if right <= 63 and (right % 8) != 0 and (board.bb[0] >> (right - 8)) & 1:
+                    ok = True
                 if ok:
                     h ^= PG_RANDOM_EP[file_idx]
         else:
@@ -118,12 +114,10 @@ def _polyglot_hash(game: Game) -> int:
                 left = board.ep_square - 1
                 right = board.ep_square + 1
                 ok = False
-                if left >= 0 and (left % 8) != 7:
-                    if (board.bb[6] >> (left + 8)) & 1:
-                        ok = True
-                if right <= 63 and (right % 8) != 0:
-                    if (board.bb[6] >> (right + 8)) & 1:
-                        ok = True
+                if left >= 0 and (left % 8) != 7 and (board.bb[6] >> (left + 8)) & 1:
+                    ok = True
+                if right <= 63 and (right % 8) != 0 and (board.bb[6] >> (right + 8)) & 1:
+                    ok = True
                 if ok:
                     h ^= PG_RANDOM_EP[file_idx]
     # side to move
@@ -132,7 +126,7 @@ def _polyglot_hash(game: Game) -> int:
     return h & 0xFFFFFFFFFFFFFFFF
 
 
-def _decode_polyglot_move(mv16: int) -> Tuple[int, int, Optional[str]]:
+def _decode_polyglot_move(mv16: int) -> tuple[int, int, str | None]:
     from_sq = mv16 & 0x3F
     to_sq = (mv16 >> 6) & 0x3F
     prom = (mv16 >> 12) & 0x7
@@ -145,7 +139,7 @@ class PolyglotBook:
         self.path = path
         if not os.path.exists(self.path):
             raise FileNotFoundError(self.path)
-        self._index: Dict[int, List[Tuple[int, int]]] = {}
+        self._index: dict[int, list[tuple[int, int]]] = {}
         self._load()
 
     def _load(self) -> None:
@@ -154,13 +148,13 @@ class PolyglotBook:
         n = len(data)
         if n % 16 != 0:
             raise ValueError("invalid polyglot file size")
-        idx: Dict[int, List[Tuple[int, int]]] = {}
+        idx: dict[int, list[tuple[int, int]]] = {}
         for i in range(0, n, 16):
-            key, mv, weight, learn = struct.unpack(">QHHI", data[i : i + 16])
+            key, mv, weight, _learn = struct.unpack(">QHHI", data[i : i + 16])
             idx.setdefault(key, []).append((mv, weight))
         self._index = idx
 
-    def find_move(self, game: Game, *, randomize: bool = False) -> Optional[Move]:
+    def find_move(self, game: Game, *, randomize: bool = False) -> Move | None:
         key = _polyglot_hash(game)
         items = self._index.get(key)
         if not items:
@@ -168,7 +162,7 @@ class PolyglotBook:
         # Filter to legal set
         legal = game.legal_moves()
         legal_set = {(m.from_sq, m.to_sq, m.promotion) for m in legal}
-        cand: List[Tuple[Move, int]] = []
+        cand: list[tuple[Move, int]] = []
         for mv16, w in items:
             fr, to, promo = _decode_polyglot_move(mv16)
             key3 = (fr, to, promo)
