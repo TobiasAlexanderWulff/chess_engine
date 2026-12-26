@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import os
 import random
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from ...engine.game import Game
 from ...engine.move import Move, parse_uci
@@ -24,7 +24,7 @@ class JSONBook:
 
     def __init__(self, path: str) -> None:
         self.path = path
-        self._index: Dict[str, List[Dict[str, Any]]] = {}
+        self._index: dict[str, list[dict[str, Any]]] = {}
         self._load()
 
     def _load(self) -> None:
@@ -46,7 +46,7 @@ class JSONBook:
         else:
             raise ValueError("invalid book format")
 
-    def find_move(self, game: Game, *, randomize: bool = False) -> Optional[Move]:
+    def find_move(self, game: Game, *, randomize: bool = False) -> Move | None:
         fen = game.to_fen()
         entries = self._index.get(fen)
         if not entries:
@@ -57,14 +57,14 @@ class JSONBook:
 
         # Filter entries to legal moves only
         legal_set = {(m.from_sq, m.to_sq, m.promotion) for m in legal}
-        candidates: List[Dict[str, Any]] = []
+        candidates: list[dict[str, Any]] = []
         for e in entries:
             u = e.get("uci")
             if not isinstance(u, str):
                 continue
             try:
                 mv = parse_uci(u)
-            except Exception:
+            except ValueError:
                 continue
             key = (mv.from_sq, mv.to_sq, mv.promotion)
             if key in legal_set:

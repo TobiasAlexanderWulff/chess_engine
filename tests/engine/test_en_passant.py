@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from src.engine.board import Board, WP, BP
+from src.engine.board import BP, WP, Board
 from src.engine.move import Move, str_to_square
 
 

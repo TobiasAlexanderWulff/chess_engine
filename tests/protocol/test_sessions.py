@@ -98,6 +98,6 @@ def test_search_endpoint_shape() -> None:
     r_search = client.post(f"/api/games/{game_id}/search", json={"depth": 2})
     assert r_search.status_code == 200
     data = r_search.json()
-    assert set(["best_move", "score", "pv", "nodes", "depth", "time_ms"]).issubset(data.keys())
+    assert {"best_move", "score", "pv", "nodes", "depth", "time_ms"}.issubset(data.keys())
     assert data["depth"] == 2
     assert isinstance(data["pv"], list)

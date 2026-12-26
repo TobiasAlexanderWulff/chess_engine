@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# ruff: noqa: E402
 from __future__ import annotations
 
 import argparse
@@ -9,8 +8,9 @@ import platform
 import subprocess
 import sys
 import time
+from contextlib import suppress
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 # Ensure repo root (which contains `src/`) is importable when running directly
 REPO_ROOT = os.path.dirname(os.path.dirname(__file__))
@@ -18,18 +18,17 @@ if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
 from src.engine.game import Game
-from src.search.service import SearchService, SearchResult
-
+from src.search.service import SearchResult, SearchService
 
 DEFAULT_POSITIONS = os.path.join("assets", "benchmarks", "positions.json")
 
 
-def _git_info() -> Dict[str, Optional[str]]:
-    def run(cmd: List[str]) -> Optional[str]:
+def _git_info() -> dict[str, str | None]:
+    def run(cmd: list[str]) -> str | None:
         try:
             out = subprocess.check_output(cmd, cwd=REPO_ROOT, stderr=subprocess.DEVNULL)
             return out.decode().strip()
-        except Exception:
+        except (OSError, subprocess.SubprocessError, UnicodeError):
             return None
 
     return {
@@ -47,25 +46,18 @@ def _entries_from_hash_mb(mb: int) -> int:
 def _project_version() -> str:
     # Prefer reading from pyproject.toml; fall back to importlib.metadata if available
     pyproj = os.path.join(REPO_ROOT, "pyproject.toml")
-    try:
-        with open(pyproj, "r", encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if line.startswith("version") and "=" in line:
-                    # Expect format: version = "X.Y.Z"
-                    try:
-                        val = line.split("=", 1)[1].strip()
-                        if val.startswith('"') and val.endswith('"') and len(val) >= 2:
-                            return val[1:-1]
-                    except Exception:
-                        pass
-    except Exception:
-        pass
+    with suppress(OSError, UnicodeError), open(pyproj, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line.startswith("version") and "=" in line:
+                val = line.split("=", 1)[1].strip()
+                if len(val) >= 2 and val.startswith('"') and val.endswith('"'):
+                    return val[1:-1]
     try:
         from importlib.metadata import version as _dist_version  # type: ignore
 
         return _dist_version("chess-engine")
-    except Exception:
+    except (ImportError, OSError, ValueError):
         return "unknown"
 
 
@@ -74,14 +66,14 @@ class BenchItem:
     id: str
     name: str
     fen: str
-    movetime_ms: Optional[int] = None
-    depth: Optional[int] = None
+    movetime_ms: int | None = None
+    depth: int | None = None
 
 
-def load_positions(path: str) -> List[BenchItem]:
+def load_positions(path: str) -> list[BenchItem]:
     with open(path, "r", encoding="utf-8") as f:
         data = json.load(f)
-    items: List[BenchItem] = []
+    items: list[BenchItem] = []
     for obj in data.get("positions", []):
         items.append(
             BenchItem(
@@ -101,14 +93,14 @@ def bench_position(
     svc: SearchService,
     item: BenchItem,
     *,
-    movetime_ms: Optional[int],
-    depth: Optional[int],
-    tt_max_entries: Optional[int],
+    movetime_ms: int | None,
+    depth: int | None,
+    tt_max_entries: int | None,
     iterations: int,
     profiling: bool,
-    king_see_thresh: Optional[int],
+    king_see_thresh: int | None,
     pin_prefilter: bool,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     # Resolve effective params (per-item override > global)
     eff_movetime = item.movetime_ms if item.movetime_ms is not None else movetime_ms
     eff_depth = item.depth if item.depth is not None else depth
@@ -121,14 +113,14 @@ def bench_position(
     # Prepare game
     try:
         game = Game.from_fen(item.fen)
-    except Exception as e:
+    except ValueError as e:
         raise ValueError(f"Invalid FEN for {item.id}: {e}")
 
     # Accumulators for iterations
     total_time = 0
     total_nodes = 0
     total_qnodes = 0
-    last: Optional[SearchResult] = None
+    last: SearchResult | None = None
 
     for _ in range(max(1, iterations)):
         res = svc.search(
@@ -152,7 +144,7 @@ def bench_position(
     avg_qnodes = int(total_qnodes / max(1, iterations))
     nps = int(avg_nodes * 1000 / max(1, avg_time)) if avg_time > 0 else 0
 
-    score_obj: Optional[Dict[str, int]]
+    score_obj: dict[str, int] | None
     if last.mate_in is not None:
         score_obj = {"mate": last.mate_in}
     else:
@@ -237,7 +229,7 @@ def main() -> None:
 
     svc = SearchService()
 
-    results: List[Dict[str, Any]] = []
+    results: list[dict[str, Any]] = []
     t0 = time.perf_counter()
     for idx, it in enumerate(items, start=1):
         if args.progress:

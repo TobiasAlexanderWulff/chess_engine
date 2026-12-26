@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-from typing import Optional
-
 from .json_book import JSONBook
 from .polyglot import PolyglotBook
 
 
-def open_book(path: Optional[str]):
+def open_book(path: str | None):
     if not path:
         return None
     lower = path.lower()
@@ -17,5 +15,5 @@ def open_book(path: Optional[str]):
     # Try JSON, then Polyglot
     try:
         return JSONBook(path)
-    except Exception:
+    except (OSError, ValueError, TypeError, AttributeError, RecursionError):
         return PolyglotBook(path)

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from src.engine.board import Board, STARTPOS_FEN
+from src.engine.board import STARTPOS_FEN, Board
 
 
 def test_startpos_round_trip() -> None:

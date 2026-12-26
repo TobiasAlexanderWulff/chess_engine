@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-from typing import List
 import time
 
 from src.protocol.uci.loop import UCIEngine
 
 
-def capture_writer(buf: List[str]):
+def capture_writer(buf: list[str]):
     def _w(line: str) -> None:
         buf.append(line)
 
@@ -26,7 +25,7 @@ def test_multipv_two_lines_and_bestmove():
     eng = UCIEngine()
     eng.cmd_setoption(["name", "MultiPV", "value", "2"])  # type: ignore[arg-type]
     eng.cmd_position(["startpos", "moves", "e2e4", "e7e5"])  # type: ignore[arg-type]
-    out: List[str] = []
+    out: list[str] = []
     eng.cmd_go(["depth", "2"], capture_writer(out))
 
     assert _wait_until(lambda: any(s.startswith("bestmove ") for s in out), 5000)

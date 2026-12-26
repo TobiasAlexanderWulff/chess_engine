@@ -1,14 +1,13 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, cast
+from typing import Any, cast
 
-from fastapi import Request
 from fastapi import HTTPException as FastAPIHTTPException
+from fastapi import Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette import status
-from fastapi.exceptions import RequestValidationError
-
 
 logger = logging.getLogger(__name__)
 
@@ -20,8 +19,8 @@ def error_envelope(
     err_type: str,
     request_id: str,
     field_errors: list[dict[str, str]] | None = None,
-) -> Dict[str, Any]:
-    payload: Dict[str, Any] = {
+) -> dict[str, Any]:
+    payload: dict[str, Any] = {
         "error": {
             "code": code,
             "message": message,

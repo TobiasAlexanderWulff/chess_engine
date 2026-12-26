@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from src.engine.board import Board, STARTPOS_FEN, WP, BP
+from src.engine.board import BP, STARTPOS_FEN, WP, Board
 from src.engine.move import str_to_square
 from src.engine.zobrist import compute_hash_from_scratch, incremental_hash_update
 

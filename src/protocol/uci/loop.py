@@ -2,27 +2,27 @@ from __future__ import annotations
 
 import sys
 import threading
+from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass
-from typing import Callable, List, Optional
 
+from ...assets.book import open_book
 from ...engine.game import Game
 from ...engine.move import Move, parse_uci
-from ...search.service import SearchService, SearchResult
-from ...assets.book import open_book
-
+from ...search.service import SearchResult, SearchService
 
 Writer = Callable[[str], None]
 
 
 @dataclass
 class GoParams:
-    depth: Optional[int] = None
-    movetime_ms: Optional[int] = None
-    wtime: Optional[int] = None
-    btime: Optional[int] = None
-    winc: Optional[int] = None
-    binc: Optional[int] = None
-    movestogo: Optional[int] = None
+    depth: int | None = None
+    movetime_ms: int | None = None
+    wtime: int | None = None
+    btime: int | None = None
+    winc: int | None = None
+    binc: int | None = None
+    movestogo: int | None = None
 
 
 class UCIEngine:
@@ -37,10 +37,10 @@ class UCIEngine:
         self.game: Game = Game.new()
         self.search = SearchService()
         # Async search state
-        self._search_thread: Optional[threading.Thread] = None
+        self._search_thread: threading.Thread | None = None
         self._stop_event = threading.Event()
         self._result_lock = threading.Lock()
-        self._last_result: Optional[SearchResult] = None
+        self._last_result: SearchResult | None = None
         self._search_running = False
         self._gen = 0  # generation id to invalidate stale workers
         # Engine options
@@ -50,7 +50,7 @@ class UCIEngine:
         # Opening book options
         self.own_book: bool = True
         self.book_random: bool = False
-        self.book_path: Optional[str] = None
+        self.book_path: str | None = None
         self._book = None
 
     # ---- Command handlers ----
@@ -74,7 +74,7 @@ class UCIEngine:
         # Cancel any ongoing search
         self._cancel_running_search()
 
-    def cmd_position(self, args: List[str]) -> None:
+    def cmd_position(self, args: list[str]) -> None:
         # position [startpos | fen <FEN> ] [moves m1 m2 ...]
         if not args:
             return
@@ -84,7 +84,7 @@ class UCIEngine:
             idx += 1
         elif args[idx] == "fen":
             idx += 1
-            fen_tokens: List[str] = []
+            fen_tokens: list[str] = []
             while idx < len(args) and args[idx] != "moves":
                 fen_tokens.append(args[idx])
                 idx += 1
@@ -103,22 +103,22 @@ class UCIEngine:
                 try:
                     mv: Move = parse_uci(u)
                     self.game.apply_move(mv)
-                except Exception:
+                except ValueError:
                     # Silently ignore invalid/illegal moves per typical UCI robustness
                     break
 
-    def cmd_setoption(self, args: List[str]) -> None:
+    def cmd_setoption(self, args: list[str]) -> None:
         # setoption name <name> [value <value>]
         if not args:
             return
         i = 0
         if args[i] == "name":
             i += 1
-        name_tokens: List[str] = []
+        name_tokens: list[str] = []
         while i < len(args) and args[i] != "value":
             name_tokens.append(args[i])
             i += 1
-        value_tokens: List[str] = []
+        value_tokens: list[str] = []
         if i < len(args) and args[i] == "value":
             i += 1
             while i < len(args):
@@ -129,16 +129,14 @@ class UCIEngine:
         if name == "hash":
             try:
                 mb = int(value)
-                if mb < 1:
-                    mb = 1
+                mb = max(mb, 1)
                 self.hash_mb = min(4096, mb)
             except ValueError:
                 pass
         elif name == "multipv":
             try:
                 k = int(value)
-                if k < 1:
-                    k = 1
+                k = max(k, 1)
                 self.multipv = min(10, k)
             except ValueError:
                 pass
@@ -156,10 +154,10 @@ class UCIEngine:
             self.book_path = path if path else None
             try:
                 self._book = open_book(self.book_path) if self.book_path else None
-            except Exception:
+            except (OSError, ValueError, TypeError, AttributeError, RecursionError):
                 self._book = None
 
-    def cmd_go(self, args: List[str], write: Writer) -> None:
+    def cmd_go(self, args: list[str], write: Writer) -> None:
         params = self._parse_go_args(args)
         # Determine effective time/depth
         eff_depth, eff_movetime = self._select_time_and_depth(params)
@@ -213,8 +211,8 @@ class UCIEngine:
                 self._search_running = False
                 return
 
-            lines: List[dict] = []
-            topk: List[dict] = []
+            lines: list[dict] = []
+            topk: list[dict] = []
             # Pass 1: shallow probe to establish ordering
             pre_depth = max(1, min(2, eff_depth - 1))
             pre_fraction = 0.2
@@ -233,7 +231,7 @@ class UCIEngine:
                     return
                 try:
                     self.game.apply_move(mv)
-                except Exception:
+                except ValueError:
                     continue
                 child_pre = self.search.search(
                     self.game,
@@ -243,10 +241,8 @@ class UCIEngine:
                     enable_profiling=self.enable_profiling,
                     on_iter=None,
                 )
-                try:
+                with suppress(ValueError):
                     self.game.undo_move()
-                except Exception:
-                    pass
 
                 if child_pre.mate_in is not None:
                     mate_root = -child_pre.mate_in - 1
@@ -310,7 +306,7 @@ class UCIEngine:
                 main_budget = None
 
             sel = topk
-            weights: List[float] = []
+            weights: list[float] = []
             min_cp = min((ln["score_cp"] for ln in sel if ln["score_cp"] is not None), default=0)
             delta = 50
             eps = 1.0
@@ -327,7 +323,7 @@ class UCIEngine:
             if weights:
                 weights[0] *= 1.10  # +10% bias to stabilize top line
 
-            per_time: List[int] = []
+            per_time: list[int] = []
             floor_ms = 10
             if main_budget is not None and sum(weights) > 0:
                 total_w = sum(weights)
@@ -356,7 +352,7 @@ class UCIEngine:
                 mv = ln["pv"][0]
                 try:
                     self.game.apply_move(mv)
-                except Exception:
+                except ValueError:
                     continue
                 child_deep = self.search.search(
                     self.game,
@@ -366,10 +362,8 @@ class UCIEngine:
                     enable_profiling=self.enable_profiling,
                     on_iter=None,
                 )
-                try:
+                with suppress(ValueError):
                     self.game.undo_move()
-                except Exception:
-                    pass
 
                 if child_deep.mate_in is not None:
                     mate_root = -child_deep.mate_in - 1
@@ -450,7 +444,7 @@ class UCIEngine:
         # Leave background thread to finish silently (output suppressed by gen)
 
     # ---- Utilities ----
-    def _parse_go_args(self, args: List[str]) -> GoParams:
+    def _parse_go_args(self, args: list[str]) -> GoParams:
         gp = GoParams()
         i = 0
         while i < len(args):
@@ -508,7 +502,7 @@ class UCIEngine:
             i += 1
         return gp
 
-    def _select_time_and_depth(self, gp: GoParams) -> tuple[int, Optional[int]]:
+    def _select_time_and_depth(self, gp: GoParams) -> tuple[int, int | None]:
         # Precedence: explicit movetime > (wtime/btime based) > depth fallback.
         if gp.movetime_ms is not None:
             depth = gp.depth or 64
@@ -565,9 +559,9 @@ class UCIEngine:
             time_ms: int,
             nodes: int,
             qnodes: int,
-            score_cp: Optional[int],
-            mate_in: Optional[int],
-            pv: List[Move],
+            score_cp: int | None,
+            mate_in: int | None,
+            pv: list[Move],
             seldepth: int,
             tthits: int,
             hashfull: int,
@@ -595,7 +589,7 @@ class UCIEngine:
             self._gen += 1
         # Do not join; thread is daemonized and its output is suppressed via gen
 
-    def _tt_entries_cap(self) -> Optional[int]:
+    def _tt_entries_cap(self) -> int | None:
         # Rough heuristic: 1 MiB -> ~16384 entries (assume ~64 bytes/entry)
         entries_per_mb = 16384
         mb = max(1, int(self.hash_mb))

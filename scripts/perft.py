@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-# ruff: noqa: E402
 from __future__ import annotations
 
 import argparse
-import time
 import os
 import sys
+import time
 
 # Allow running this script directly via `python scripts/perft.py`
 # by adding the repo root (which contains `src/`) to sys.path.
@@ -13,7 +12,7 @@ REPO_ROOT = os.path.dirname(os.path.dirname(__file__))
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
-from src.engine.board import Board, STARTPOS_FEN
+from src.engine.board import STARTPOS_FEN, Board
 from src.engine.perft import perft
 
 

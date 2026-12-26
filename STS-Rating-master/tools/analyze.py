@@ -11,15 +11,16 @@ __version__ = "0.8.0"
 
 
 import argparse
-import logging
-import time
 import json
+import logging
 import secrets
 import string
+import time
 
 import chess.engine
 import pandas as pd
 
+logger = logging.getLogger(__name__)
 
 ALPHABET = string.ascii_lowercase + string.digits
 
@@ -40,11 +41,11 @@ def set_engine_options(engine, engine_option, hashmb, threads):
             value = opt.split("=")[1].strip()
 
             if name not in engine.options:
-                logging.warning("option %s is not supported by the engine", name)
+                logger.warning("option %s is not supported by the engine", name)
                 continue
 
             engine.configure({name: value})
-            logging.debug("%s is set to %s", name, value)
+            logger.debug("%s is set to %s", name, value)
 
             if name.lower() == "hash":
                 is_hash_set = True
@@ -139,10 +140,10 @@ def analyze(
         try:
             index_num = epi[pos]
         except KeyError:
-            logging.warning("Position %s is not in epd_index.json. Temp index will be used.", pos)
+            logger.warning("Position %s is not in epd_index.json. Temp index will be used.", pos)
             index_num = get_random_index()
 
-        logging.info("epd: %s, index: %s", pos, str(index_num))
+        logger.info("epd: %s, index: %s", pos, str(index_num))
         print(f"epd: {pos}, index: {index_num}")
 
         board = chess.Board(pos)

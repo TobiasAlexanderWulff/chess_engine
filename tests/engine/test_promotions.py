@@ -4,7 +4,7 @@ from src.engine.board import Board
 
 
 def _uci_set(moves):
-    return set(m.to_uci() for m in moves)
+    return {m.to_uci() for m in moves}
 
 
 def test_white_pawn_push_promotions() -> None:
