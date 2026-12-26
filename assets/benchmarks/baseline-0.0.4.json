@@ -1,0 +1,371 @@
+{
+  "meta": {
+    "timestamp": "2026-12-26T21:16:03Z",
+    "python": "3.11.15",
+    "platform": "Linux-7.3.11-300.fc45.x86_64-x86_64-with-glibc2.44",
+    "git": {
+      "commit": "f3e8188600c7188aee3627c7c8c97c3317cd5dd7",
+      "describe": "f3e8188"
+    },
+    "engine": {
+      "version": "0.0.4"
+    },
+    "config": {
+      "positions_file": "assets/benchmarks/positions.json",
+      "iterations": 3,
+      "global_movetime_ms": 2000,
+      "global_depth": 2,
+      "hash_mb": 16,
+      "tt_max_entries": 262144
+    }
+  },
+  "results": [
+    {
+      "id": "startpos",
+      "name": "Start Position",
+      "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "movetime_ms": 500,
+      "depth": 2,
+      "best_move": "b1c3",
+      "score": {
+        "cp": 0
+      },
+      "pv": [
+        "b1c3",
+        "b8c6"
+      ],
+      "time_ms": 138,
+      "nodes": 614,
+      "qnodes": 285,
+      "nps": 4449,
+      "seldepth": 4,
+      "tt_hits": 0,
+      "tt_probes": 47,
+      "tt_stores": 21,
+      "tt_replacements": 1,
+      "tt_size": 21,
+      "hashfull": 0,
+      "gen_time_main_us": 0,
+      "gen_time_q_us": 0,
+      "gen_time_main_ms": 0,
+      "gen_time_q_ms": 0,
+      "q_cap_candidates": 3,
+      "q_king_cap_candidates": 0,
+      "q_king_cap_see_pruned": 0,
+      "q_evasions_generated": 0,
+      "fail_high": 0,
+      "fail_low": 1,
+      "re_searches": 1,
+      "iters": [
+        {
+          "depth": 1,
+          "time_ms": 8,
+          "nodes": 49,
+          "qnodes": 24,
+          "fail_high": 0,
+          "fail_low": 0
+        },
+        {
+          "depth": 2,
+          "time_ms": 125,
+          "nodes": 565,
+          "qnodes": 261,
+          "fail_high": 0,
+          "fail_low": 1
+        }
+      ]
+    },
+    {
+      "id": "open_midgame",
+      "name": "Open Middlegame",
+      "fen": "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQ1RK1 w kq - 4 5",
+      "movetime_ms": 500,
+      "depth": 2,
+      "best_move": "d2d3",
+      "score": {
+        "cp": 29
+      },
+      "pv": [
+        "d2d3",
+        "e8g8"
+      ],
+      "time_ms": 302,
+      "nodes": 1099,
+      "qnodes": 872,
+      "nps": 3639,
+      "seldepth": 10,
+      "tt_hits": 0,
+      "tt_probes": 34,
+      "tt_stores": 32,
+      "tt_replacements": 1,
+      "tt_size": 32,
+      "hashfull": 0,
+      "gen_time_main_us": 0,
+      "gen_time_q_us": 0,
+      "gen_time_main_ms": 0,
+      "gen_time_q_ms": 0,
+      "q_cap_candidates": 728,
+      "q_king_cap_candidates": 11,
+      "q_king_cap_see_pruned": 0,
+      "q_evasions_generated": 289,
+      "fail_high": 0,
+      "fail_low": 0,
+      "re_searches": 0,
+      "iters": [
+        {
+          "depth": 1,
+          "time_ms": 33,
+          "nodes": 121,
+          "qnodes": 87,
+          "fail_high": 0,
+          "fail_low": 0
+        },
+        {
+          "depth": 2,
+          "time_ms": 290,
+          "nodes": 978,
+          "qnodes": 785,
+          "fail_high": 0,
+          "fail_low": 0
+        }
+      ]
+    },
+    {
+      "id": "closed_midgame",
+      "name": "Closed Middlegame",
+      "fen": "rnbq1rk1/ppp2ppp/3b1n2/3pp3/3P4/2P1PN2/PP3PPP/RNBQKB1R w KQ - 0 6",
+      "movetime_ms": 500,
+      "depth": 2,
+      "best_move": "d4e5",
+      "score": {
+        "cp": 204
+      },
+      "pv": [
+        "d4e5",
+        "f6e4",
+        "e5d6",
+        "d8d6"
+      ],
+      "time_ms": 151,
+      "nodes": 650,
+      "qnodes": 509,
+      "nps": 4304,
+      "seldepth": 8,
+      "tt_hits": 0,
+      "tt_probes": 37,
+      "tt_stores": 34,
+      "tt_replacements": 1,
+      "tt_size": 34,
+      "hashfull": 0,
+      "gen_time_main_us": 0,
+      "gen_time_q_us": 0,
+      "gen_time_main_ms": 0,
+      "gen_time_q_ms": 0,
+      "q_cap_candidates": 553,
+      "q_king_cap_candidates": 0,
+      "q_king_cap_see_pruned": 0,
+      "q_evasions_generated": 42,
+      "fail_high": 1,
+      "fail_low": 0,
+      "re_searches": 1,
+      "iters": [
+        {
+          "depth": 1,
+          "time_ms": 3,
+          "nodes": 13,
+          "qnodes": 9,
+          "fail_high": 0,
+          "fail_low": 0
+        },
+        {
+          "depth": 2,
+          "time_ms": 145,
+          "nodes": 637,
+          "qnodes": 500,
+          "fail_high": 1,
+          "fail_low": 0
+        }
+      ]
+    },
+    {
+      "id": "tactics_knights",
+      "name": "Tactical Knights",
+      "fen": "r2q1rk1/pp2bppp/2n2n2/2bp4/3P4/2N1PN2/PPQ1BPPP/R1B2RK1 w - - 4 10",
+      "movetime_ms": 500,
+      "depth": 2,
+      "best_move": "d4c5",
+      "score": {
+        "cp": 315
+      },
+      "pv": [
+        "d4c5",
+        "e7c5"
+      ],
+      "time_ms": 302,
+      "nodes": 1513,
+      "qnodes": 1371,
+      "nps": 5009,
+      "seldepth": 11,
+      "tt_hits": 0,
+      "tt_probes": 41,
+      "tt_stores": 40,
+      "tt_replacements": 1,
+      "tt_size": 40,
+      "hashfull": 0,
+      "gen_time_main_us": 0,
+      "gen_time_q_us": 0,
+      "gen_time_main_ms": 0,
+      "gen_time_q_ms": 0,
+      "q_cap_candidates": 1638,
+      "q_king_cap_candidates": 4,
+      "q_king_cap_see_pruned": 0,
+      "q_evasions_generated": 234,
+      "fail_high": 0,
+      "fail_low": 0,
+      "re_searches": 0,
+      "iters": [
+        {
+          "depth": 1,
+          "time_ms": 4,
+          "nodes": 21,
+          "qnodes": 19,
+          "fail_high": 0,
+          "fail_low": 0
+        },
+        {
+          "depth": 2,
+          "time_ms": 315,
+          "nodes": 1492,
+          "qnodes": 1352,
+          "fail_high": 0,
+          "fail_low": 0
+        }
+      ]
+    },
+    {
+      "id": "endgame_kq_kr",
+      "name": "Endgame KQ vs KR",
+      "fen": "8/8/8/8/8/8/5k2/6KQ w - - 0 1",
+      "movetime_ms": 500,
+      "depth": 2,
+      "best_move": "g1h2",
+      "score": {
+        "mate": 2
+      },
+      "pv": [
+        "g1h2",
+        "f2e2",
+        "h1g2"
+      ],
+      "time_ms": 13,
+      "nodes": 78,
+      "qnodes": 32,
+      "nps": 6000,
+      "seldepth": 4,
+      "tt_hits": 5,
+      "tt_probes": 17,
+      "tt_stores": 4,
+      "tt_replacements": 2,
+      "tt_size": 4,
+      "hashfull": 0,
+      "gen_time_main_us": 0,
+      "gen_time_q_us": 0,
+      "gen_time_main_ms": 0,
+      "gen_time_q_ms": 0,
+      "q_cap_candidates": 0,
+      "q_king_cap_candidates": 0,
+      "q_king_cap_see_pruned": 0,
+      "q_evasions_generated": 6,
+      "fail_high": 1,
+      "fail_low": 0,
+      "re_searches": 1,
+      "iters": [
+        {
+          "depth": 1,
+          "time_ms": 1,
+          "nodes": 10,
+          "qnodes": 3,
+          "fail_high": 0,
+          "fail_low": 0
+        },
+        {
+          "depth": 2,
+          "time_ms": 11,
+          "nodes": 68,
+          "qnodes": 29,
+          "fail_high": 1,
+          "fail_low": 0
+        }
+      ]
+    },
+    {
+      "id": "endgame_kpp_k",
+      "name": "Endgame KPP vs K",
+      "fen": "8/8/8/8/8/5P2/4P1k1/6K1 w - - 0 1",
+      "movetime_ms": 500,
+      "depth": 2,
+      "best_move": "g1g2",
+      "score": {
+        "cp": 0
+      },
+      "pv": [
+        "g1g2"
+      ],
+      "time_ms": 0,
+      "nodes": 4,
+      "qnodes": 0,
+      "nps": 0,
+      "seldepth": 1,
+      "tt_hits": 0,
+      "tt_probes": 2,
+      "tt_stores": 1,
+      "tt_replacements": 1,
+      "tt_size": 1,
+      "hashfull": 0,
+      "gen_time_main_us": 0,
+      "gen_time_q_us": 0,
+      "gen_time_main_ms": 0,
+      "gen_time_q_ms": 0,
+      "q_cap_candidates": 0,
+      "q_king_cap_candidates": 0,
+      "q_king_cap_see_pruned": 0,
+      "q_evasions_generated": 0,
+      "fail_high": 0,
+      "fail_low": 0,
+      "re_searches": 0,
+      "iters": [
+        {
+          "depth": 1,
+          "time_ms": 0,
+          "nodes": 2,
+          "qnodes": 0,
+          "fail_high": 0,
+          "fail_low": 0
+        },
+        {
+          "depth": 2,
+          "time_ms": 0,
+          "nodes": 2,
+          "qnodes": 0,
+          "fail_high": 0,
+          "fail_low": 0
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "positions": 6,
+    "total_time_ms": 2745,
+    "total_nodes": 3958,
+    "total_qnodes": 3069,
+    "overall_nps": 1441,
+    "total_gen_time_main_us": 0,
+    "total_gen_time_q_us": 0,
+    "total_gen_time_main_ms": 0,
+    "total_gen_time_q_ms": 0,
+    "total_q_cap_candidates": 2922,
+    "total_q_king_cap_candidates": 15,
+    "total_q_king_cap_see_pruned": 0,
+    "total_q_evasions_generated": 571
+  }
+}
